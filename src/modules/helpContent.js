@@ -1,0 +1,224 @@
+const HELP_TOPICS = {
+  dashboard: {
+    title: 'Tổng quan Social MMO Suite',
+    summary: 'Màn hình theo dõi nhanh sức khỏe 50 nick Facebook, 50 nick TikTok, dung lượng Session Vault, trạng thái API Keys và các tác vụ đang chạy ngầm.',
+    prerequisites: [
+      'Đã kích hoạt bản quyền Made by Torisu.',
+      'Máy có cài sẵn Google Chrome hoặc Microsoft Edge.'
+    ],
+    steps: [
+      'Bước 1: Vào "Cài đặt & API Keys" nếu muốn dùng AI Gemini, Meta Fanpage API hoặc YouTube API.',
+      'Bước 2: Vào "Kho Tài Khoản" để thêm nick Facebook / TikTok (tối đa 50 nick mỗi nền tảng).',
+      'Bước 3: Chọn "Nuôi Nick" hoặc "Đăng Bài & Lên Lịch" — mọi tác vụ sẽ chạy ngầm gọn nhẹ.'
+    ],
+    tips: [
+      'Session Vault chỉ lưu cookie & phiên đăng nhập (~20-100KB/nick) thay vì thư mục Chrome hàng GB.'
+    ]
+  },
+  accounts_fb: {
+    title: 'Kho 50 Tài Khoản Facebook & Session Vault',
+    summary: 'Quản lý tối đa 50 nick Facebook dùng chung cho cả Nuôi nick, Quét nhóm và Đăng bài hội nhóm.',
+    prerequisites: ['Tài khoản Facebook (UID/Pass/2FA hoặc Cookie).'],
+    steps: [
+      'Cách 1 (Nhanh nhất): Bấm "Nạp Cookie" rồi dán chuỗi cookie (c_user=...; xs=...) hoặc JSON cookie.',
+      'Cách 2: Bấm "Nhập hàng loạt" theo dạng UID|Mật_khẩu|Mã_2FA mỗi dòng 1 nick.',
+      'Cách 3: Bấm "Đăng nhập QR / Cửa sổ tạm" để tự đăng nhập 1 lần — phần mềm tự lưu session nhẹ rồi xóa ngay thư mục Chrome tạm.'
+    ],
+    tips: [
+      'Nên bấm "Check Live" định kỳ để biết nick nào còn sống, nick nào cần đăng nhập lại.'
+    ]
+  },
+  accounts_tiktok: {
+    title: 'Kho 50 Tài Khoản TikTok & Session Vault',
+    summary: 'Quản lý tối đa 50 nick TikTok để nuôi tương tác và đăng video theo cách truyền thống chạy ngầm.',
+    prerequisites: ['Tài khoản TikTok hoặc điện thoại có app TikTok để quét mã QR.'],
+    steps: [
+      'Bước 1: Thêm tài khoản TikTok (nhập @username hoặc nhập hàng loạt).',
+      'Bước 2: Bấm "Đăng nhập QR" để mở cửa sổ quét QR 1 lần duy nhất (hoặc dán Cookie TikTok).',
+      'Bước 3: Khi đăng nhập xong, Session Vault tự động lưu phiên và đóng dọn sạch cửa sổ.'
+    ],
+    tips: [
+      'TikTok không mở API đăng video phổ thông cho cá nhân, nên phần mềm dùng session TikTok Studio chạy ngầm rất ổn định.'
+    ]
+  },
+  session_vault: {
+    title: 'Session Vault là gì & Tại sao nhẹ?',
+    summary: 'Thay vì tạo 50 thư mục Chrome đầy bộ nhớ đệm (nặng 20-40GB), Session Vault chỉ lưu Cookies và LocalStorage đã mã hóa AES-256-GCM.',
+    prerequisites: [],
+    steps: [
+      'Mỗi nick chỉ tốn khoảng 20KB - 100KB trên ổ đĩa.',
+      '100 nick Facebook + TikTok chỉ chiếm chưa tới 10MB dung lượng.',
+      'Khi chạy tác vụ, app nạp phiên vào trình duyệt ngầm rồi cập nhật lại phiên mới và dọn sạch bộ nhớ.'
+    ],
+    tips: ['Không bấm đăng xuất trên điện thoại/trình duyệt khác khi đang dùng cùng cookie đó.']
+  },
+  farm_fb: {
+    title: 'Nuôi Nick Facebook Tự Động',
+    summary: 'Giúp tài khoản Facebook tăng độ tin cậy tự nhiên bằng cách lướt bảng tin, thả cảm xúc và ghé thăm Fanpage mục tiêu hoàn toàn chạy ngầm.',
+    prerequisites: ['Nick Facebook ở trạng thái LIVE trong Kho Tài Khoản.'],
+    steps: [
+      'Bước 1: Chọn 1 hoặc nhiều nick Facebook muốn nuôi.',
+      'Bước 2: Điều chỉnh số lượt lướt, tỷ lệ thả Like (khuyên 10% - 20%) và link Fanpage cần tương tác (nếu có).',
+      'Bước 3: Bấm "Chạy nuôi nick ngầm" và theo dõi nhật ký ở khung Console bên dưới.'
+    ],
+    tips: ['Không nên bật thả Like quá dày (>40%) đối với nick mới lập.']
+  },
+  farm_tiktok: {
+    title: 'Nuôi Nick TikTok Tự Động',
+    summary: 'Tự động xem video Dành cho bạn (For You), thả tim có chọn lọc và tìm kiếm theo từ khóa ngách để làm ấm tài khoản TikTok.',
+    prerequisites: ['Nick TikTok ở trạng thái LIVE trong Kho Tài Khoản.'],
+    steps: [
+      'Bước 1: Chọn nick TikTok cần nuôi.',
+      'Bước 2: Nhập số lượng video muốn xem và từ khóa chủ đề muốn TikTok đề xuất (ví dụ: việc làm, bán hàng...).',
+      'Bước 3: Bấm "Chạy nuôi TikTok ngầm".'
+    ],
+    tips: ['Xem mỗi video 8-16 giây giúp tài khoản giống người dùng thật nhất.']
+  },
+  publish_meta_api: {
+    title: 'Đăng Fanpage & Story qua Meta Graph API (Nhẹ & Nhanh)',
+    summary: 'Đăng bài, đăng ảnh, hẹn giờ đăng và đăng Story lên Fanpage trực tiếp qua API chính thức của Meta — không tốn RAM mở trình duyệt.',
+    prerequisites: ['Đã nhập Page ID và Page Access Token trong mục Cài đặt & API Keys.'],
+    steps: [
+      'Bước 1: Chọn chế độ "Bài viết Fanpage" hoặc "Story Ảnh Fanpage".',
+      'Bước 2: Nhập nội dung, chọn ảnh từ máy (nếu có) và chọn ngày giờ hẹn đăng (nếu muốn lên lịch).',
+      'Bước 3: Bấm "Đăng ngay / Lên lịch qua Meta API".'
+    ],
+    tips: ['Meta Graph API yêu cầu thời gian hẹn lịch phải cách hiện tại ít nhất 10 phút.']
+  },
+  publish_groups: {
+    title: 'Đăng Hội Nhóm Facebook (Chạy Ngầm)',
+    summary: 'Sử dụng phiên đăng nhập đã lưu trong Session Vault để đăng bài kèm ảnh vào danh sách hội nhóm Facebook đã quét.',
+    prerequisites: [
+      'Ít nhất 1 nick Facebook đã LIVE.',
+      'Danh sách nhóm đã quét hoặc nhập URL nhóm vào tab Nhóm Facebook.'
+    ],
+    steps: [
+      'Bước 1: Chọn nick Facebook sẽ đứng ra đăng bài.',
+      'Bước 2: Tích chọn các hội nhóm mục tiêu và nhập nội dung + chọn ảnh.',
+      'Bước 3: Đặt giãn cách giữa các nhóm (khuyên từ 15 - 30 giây) rồi bấm "Đăng bài vào nhóm".'
+    ],
+    tips: ['Chia nhỏ số nhóm cho nhiều nick khác nhau để hạn chế bị Facebook giới hạn spam.']
+  },
+  publish_tiktok: {
+    title: 'Đăng Video TikTok (Cách Truyền Thống Chạy Ngầm)',
+    summary: 'Tự động đăng video MP4/MOV kèm mô tả và hashtag lên TikTok Studio hoàn toàn chạy ngầm bằng session của nick TikTok.',
+    prerequisites: ['Nick TikTok đã đăng nhập (LIVE).', 'File video (.mp4 / .mov) trên máy.'],
+    steps: [
+      'Bước 1: Chọn nick TikTok muốn đăng.',
+      'Bước 2: Bấm "Chọn file video" trên máy, nhập mô tả và #hashtag.',
+      'Bước 3: Bấm "Đăng ngay" hoặc "Thêm vào Lịch Đăng" để app tự chạy đúng giờ.'
+    ],
+    tips: ['Nếu muốn quan sát quá trình đăng lần đầu, có thể tắt tạm "Chạy ngầm" trong Cài đặt.']
+  },
+  publish_youtube: {
+    title: 'Đăng Video / Shorts lên YouTube (API)',
+    summary: 'Tải video trực tiếp lên kênh YouTube qua YouTube Data API v3.',
+    prerequisites: ['Đã dán file JSON OAuth và bấm "Kết nối Google" trong Cài đặt & API Keys.'],
+    steps: [
+      'Bước 1: Chọn file video từ máy.',
+      'Bước 2: Điền tiêu đề, mô tả, chế độ hiển thị (Công khai / Riêng tư / Không công khai).',
+      'Bước 3: Bấm "Tải lên YouTube".'
+    ],
+    tips: ['Video dọc dưới 60 giây có gắn #Shorts sẽ tự hiển thị ở mục YouTube Shorts.']
+  },
+  groups_scan: {
+    title: 'Quét & Tham Gia Hội Nhóm Facebook',
+    summary: 'Tìm nhóm Facebook theo từ khóa tuyển dụng/MMO, lưu lại danh sách và tự động bấm Tham gia nhóm chạy ngầm.',
+    prerequisites: ['Nick Facebook đã đăng nhập LIVE.'],
+    steps: [
+      'Bước 1: Chọn nick Facebook và nhập từ khóa (vd: "việc làm bình dương") hoặc để trống để quét nhóm đã tham gia.',
+      'Bước 2: Bấm "Quét nhóm".',
+      'Bước 3: Chọn nhóm mới tìm được và bấm "Tham gia nhóm đã chọn".'
+    ],
+    tips: ['Mỗi nick chỉ nên xin vào 5-10 nhóm mỗi ngày để giữ độ an toàn.']
+  },
+  ai_content: {
+    title: 'Trợ Lý Viết Bài AI (Gemini)',
+    summary: 'Tự động tạo bài đăng tuyển dụng, bài bán hàng MMO, caption TikTok, câu chữ Story từ thông tin chiến dịch gốc.',
+    prerequisites: ['Đã lưu ít nhất 1 Gemini API Key trong Cài đặt & API Keys.'],
+    steps: [
+      'Bước 1: Chọn hoặc tạo một Chiến dịch mẫu ở cột trái (lương, địa điểm, phúc lợi...).',
+      'Bước 2: Chọn loại bài muốn viết (Bài nhóm FB, Fanpage, Story, TikTok...).',
+      'Bước 3: Bấm "Viết bài bằng AI" rồi copy hoặc gửi thẳng sang tab Đăng bài.'
+    ],
+    tips: ['Có thể thêm 2-3 Gemini API Key để phần mềm tự xoay vòng nếu 1 key bị giới hạn lượt gọi.']
+  },
+  api_gemini: {
+    title: 'Hướng dẫn tạo & lấy Google Gemini API Key (Miễn phí)',
+    summary: 'Gemini API Key giúp phần mềm viết bài tuyển dụng, soạn caption và gợi ý nội dung tự động.',
+    prerequisites: ['Có tài khoản Gmail bình thường.'],
+    steps: [
+      'Bước 1: Bấm nút "Mở Google AI Studio" bên dưới để truy cập https://aistudio.google.com/apikey',
+      'Bước 2: Đăng nhập Gmail -> Bấm nút "Create API key" -> Chọn hoặc tạo 1 Project mới.',
+      'Bước 3: Copy chuỗi key (thường bắt đầu bằng AIza...) rồi dán vào ô trong Social MMO Suite và bấm "Lưu Key".',
+      'Bước 4: Sau khi lưu, key sẽ tự động ẩn đi để bảo mật. Bấm "Test Key" để kiểm tra kết nối.'
+    ],
+    tips: ['Không chia sẻ ảnh chụp màn hình lúc chưa lưu ẩn API Key.'],
+    externalLink: 'https://aistudio.google.com/apikey'
+  },
+  api_meta: {
+    title: 'Hướng dẫn lấy Meta Page ID & Page Access Token',
+    summary: 'Dùng để đăng bài, đăng ảnh, lên lịch và đăng Story lên Fanpage Facebook siêu nhẹ qua API chính thức.',
+    prerequisites: ['Bạn là Quản trị viên (Admin) của Fanpage Facebook.'],
+    steps: [
+      'Bước 1: Mở Meta for Developers (https://developers.facebook.com/tools/explorer/)',
+      'Bước 2: Chọn App của bạn (hoặc tạo App loại Business) -> Ở mục User or Page chọn "Get Page Access Token".',
+      'Bước 3: Cấp quyền: pages_manage_posts, pages_read_engagement, pages_show_list.',
+      'Bước 4: Copy Page ID (dãy số ID của Fanpage) và Page Access Token (bắt đầu bằng EAA...) dán vào đây rồi bấm Lưu & Test.'
+    ],
+    tips: ['Nên đổi sang Long-lived Page Access Token để dùng lâu dài không phải lấy lại mỗi giờ.'],
+    externalLink: 'https://developers.facebook.com/tools/explorer/'
+  },
+  api_youtube: {
+    title: 'Hướng dẫn lấy YouTube OAuth JSON',
+    summary: 'Cho phép phần mềm tải video lên kênh YouTube của bạn hoàn toàn tự động qua API.',
+    prerequisites: ['Tài khoản Google có kênh YouTube.'],
+    steps: [
+      'Bước 1: Truy cập Google Cloud Console -> Tạo Project mới -> Bật "YouTube Data API v3".',
+      'Bước 2: Vào "APIs & Services" -> "Credentials" -> "Create Credentials" -> "OAuth client ID" (chọn Desktop app hoặc Web app).',
+      'Bước 3: Tải file JSON về, mở bằng Notepad copy toàn bộ nội dung dán vào ô trong app và bấm Lưu.'
+    ],
+    tips: ['Nhớ thêm email của bạn vào mục Test Users trong OAuth Consent Screen nếu app đang ở chế độ Testing.'],
+    externalLink: 'https://console.cloud.google.com/apis/credentials'
+  },
+  api_sheets: {
+    title: 'Hướng dẫn lấy Google Sheets Webhook (Tùy chọn)',
+    summary: 'Dùng để đẩy tự động thông tin ứng viên hoặc báo cáo bài đăng về file Google Sheets của team.',
+    prerequisites: ['1 file Google Sheets.'],
+    steps: [
+      'Bước 1: Mở Google Sheets -> Tiện ích mở rộng -> Apps Script.',
+      'Bước 2: Dán hàm doPost(e) nhận dữ liệu JSON và ghi dòng mới vào Sheet.',
+      'Bước 3: Chọn Deploy -> Web app (Who has access: Anyone) -> Copy đường dẫn kết thúc bằng /exec dán vào đây.'
+    ],
+    tips: ['Chỉ dán link bắt đầu bằng https://script.google.com/macros/s/...']
+  },
+  license: {
+    title: 'Kích hoạt Bản quyền — Made by Torisu',
+    summary: 'Mỗi máy tính Windows có một Mã máy (HWID) riêng biệt. Bạn có thể Dùng thử 3 ngày tự động, gửi yêu cầu duyệt 1 chạm qua Telegram của Torisu, hoặc nhập Key thủ công.',
+    prerequisites: [],
+    steps: [
+      'Cách 1 (Dùng thử): Bấm "🎁 Dùng thử miễn phí 3 ngày" để mở khóa ngay 1 lần/máy.',
+      'Cách 2 (Duyệt tự động qua Telegram): Điền Tên + Zalo/SĐT rồi bấm "Gửi yêu cầu kích hoạt". Khi Torisu chạm duyệt trên điện thoại, phần mềm tự mở khóa sau vài giây.',
+      'Cách 3 (Nhập Key thủ công): Bấm "Copy Mã Máy" gửi cho Torisu, nhận chuỗi TORISU-... dán vào ô và bấm "Kích hoạt ngay".'
+    ],
+    tips: ['Bản quyền được lưu an toàn trong thư mục dữ liệu người dùng, không bị mất khi cập nhật phiên bản mới.']
+  },
+  vault_security: {
+    title: 'Bảo mật 4 lớp cho API Keys & Session Vault',
+    summary: 'Social MMO Suite bảo vệ API Key của bạn qua 4 hàng rào độc lập, giúp xem lại key khi cần mà vẫn an toàn hơn lưu thường.',
+    prerequisites: [],
+    steps: [
+      'Lớp 1 — Windows DPAPI + AES-256-GCM: Khóa chủ bảo vệ két được chính Windows quản lý theo tài khoản Windows của bạn.',
+      'Lớp 2 — Token phiên nội bộ: Chỉ cửa sổ ứng dụng Social MMO Suite mới được phép gọi API điều khiển nội bộ.',
+      'Lớp 3 — Mật khẩu két (tùy chọn): Mặc định không cho xem lại key. Nếu bạn đặt Mật khẩu két, mọi lần bấm biểu tượng Con mắt (👁) đều phải nhập đúng mật khẩu; nhập sai 5 lần sẽ tự khóa 5 phút.',
+      'Lớp 4 — Tự ẩn sau 20 giây: Key hiện ra kèm nút Copy và tự động xóa khỏi màn hình sau 20 giây, không ghi vào Nhật ký Console.'
+    ],
+    tips: [
+      'Bạn có thể bấm nút × để xóa riêng 1 key hoặc bấm "Xóa TẤT CẢ API Keys" để làm sạch toàn bộ két ngay lập tức.'
+    ]
+  }
+};
+
+module.exports = {
+  HELP_TOPICS
+};

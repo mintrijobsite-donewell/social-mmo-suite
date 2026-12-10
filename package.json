@@ -1,0 +1,61 @@
+{
+  "name": "social-mmo-suite",
+  "version": "1.0.0",
+  "description": "Social MMO Suite — Made by Torisu. Unified Windows Desktop App for Facebook & TikTok 50-account session management, automated warming, API & browser publishing, and AI recruitment content.",
+  "main": "electron/main.js",
+  "author": "Torisu",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "server": "node src/server/standalone.js",
+    "test": "node --test tests/*.test.js",
+    "build:icon": "node scripts/generate_icon.js",
+    "build:win": "npm run build:icon && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "playwright-core": "^1.50.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^33.4.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.torisu.socialmmosuite",
+    "productName": "Social MMO Suite",
+    "copyright": "Copyright © 2026 Made by Torisu",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/playwright-core/**"
+    ],
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "LICENSE",
+      "!tools/**",
+      "!tests/**",
+      "!data/**",
+      "!license-server/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Social MMO Suite",
+      "artifactName": "Social-MMO-Suite-Setup-${version}.exe"
+    }
+  }
+}

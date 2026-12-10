@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Social MMO Suite</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="noel-snow-canvas"></canvas>
+  <div id="toast-box" class="toast-box"></div>
+
+  <!-- MÀN HÌNH KÍCH HOẠT BẢN QUYỀN -->
+  <div id="license-overlay" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-wide">
+      <div class="card-header">
+        <div class="card-title">
+          <span class="badge badge-cyan">Made by Torisu</span>
+          <span>Kích hoạt Bản quyền Social MMO Suite</span>
+        </div>
+        <button class="help-btn" data-help="license" title="Hướng dẫn kích hoạt">?</button>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Mã máy (HWID) của bạn:</label>
+        <div class="hwid-box" style="margin:4px 0 6px;">
+          <span id="lic-hwid" class="selectable">Đang đọc...</span>
+          <button id="btn-copy-hwid" class="btn btn-sm btn-cyan">Copy Mã Máy</button>
+        </div>
+      </div>
+
+      <!-- Cách 1: Tự động dùng thử 3 ngày -->
+      <div class="lic-section">
+        <div class="lic-section-title">
+          <span>🎁 Cách 1: Dùng thử miễn phí 3 ngày (Mở khóa ngay)</span>
+          <span class="badge badge-green">Tự động 100%</span>
+        </div>
+        <p class="stat-sub" style="margin-bottom:8px;">Mỗi máy tính được trải nghiệm đầy đủ tính năng 3 ngày miễn phí chỉ với 1 bấm.</p>
+        <button id="btn-claim-trial" class="btn btn-emerald btn-sm">🎁 Kích hoạt Dùng thử 3 ngày ngay</button>
+      </div>
+
+      <!-- Cách 2: Gửi yêu cầu duyệt 1 chạm qua Telegram -->
+      <div class="lic-section">
+        <div class="lic-section-title">
+          <span>📨 Cách 2: Gửi yêu cầu kích hoạt tới Torisu (Duyệt Telegram)</span>
+          <span class="badge badge-cyan">Tự nhận Key</span>
+        </div>
+        <div class="grid-2">
+          <div class="field" style="margin-bottom:8px;">
+            <input id="lic-req-name" type="text" class="input" placeholder="Tên của bạn (vd: Anh Nam HR)" />
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <input id="lic-req-contact" type="text" class="input" placeholder="Zalo / SĐT của bạn" />
+          </div>
+        </div>
+        <div class="row-gap" style="justify-content:space-between;">
+          <div class="row-gap">
+            <button id="btn-send-lic-req" class="btn btn-cyan btn-sm">📨 Gửi yêu cầu tới Torisu</button>
+            <button id="btn-poll-lic-now" class="btn btn-ghost btn-sm" title="Kiểm tra ngay nếu Torisu vừa duyệt">🔄 Kiểm tra duyệt</button>
+          </div>
+          <span id="lic-poll-status" class="stat-sub"></span>
+        </div>
+      </div>
+
+      <!-- Cách 3: Nhập License Key thủ công -->
+      <div class="lic-section" style="margin-bottom:8px;">
+        <div class="lic-section-title">
+          <span>🔑 Cách 3: Nhập License Key thủ công (nếu đã có Key)</span>
+        </div>
+        <textarea id="lic-key-input" class="textarea" rows="2" placeholder="Dán chuỗi TORISU-... vào đây"></textarea>
+        <div class="row-gap" style="justify-content: flex-end; margin-top: 8px;">
+          <button id="btn-activate-lic" class="btn btn-primary btn-sm">Kích hoạt bằng Key</button>
+        </div>
+      </div>
+
+      <div id="lic-error" class="stat-sub" style="color: var(--rose);"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DONATE ỦNG HỘ TÁC GIẢ (TECHCOMBANK VIETQR) -->
+  <div id="donate-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <div class="card-header">
+        <div class="card-title">☕ Ủng hộ tác giả — Made by Torisu</div>
+        <button id="btn-close-donate" class="btn btn-sm btn-ghost">Đóng</button>
+      </div>
+      <p class="stat-sub" style="margin-bottom:10px;">
+        Social MMO Suite hoàn toàn miễn phí trải nghiệm. Nếu công cụ giúp ích cho công việc của bạn, bạn có thể mời mình 1 ly cà phê nhé ❤️
+      </p>
+      <div class="row-gap" style="justify-content:center;margin-bottom:8px;">
+        <button class="btn btn-sm btn-pill donate-amt-btn active" data-amt="0">Tùy ý</button>
+        <button class="btn btn-sm btn-pill donate-amt-btn" data-amt="20000">☕ 20.000đ</button>
+        <button class="btn btn-sm btn-pill donate-amt-btn" data-amt="50000">🍜 50.000đ</button>
+        <button class="btn btn-sm btn-pill donate-amt-btn" data-amt="100000">🚀 100.000đ</button>
+      </div>
+      <div id="donate-qr-wrap" class="qr-surface">Đang tạo mã VietQR...</div>
+      <div class="lic-section" style="text-align:left;margin-bottom:0;">
+        <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
+          <span class="stat-sub">Ngân hàng:</span>
+          <strong>Techcombank</strong>
+        </div>
+        <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
+          <span class="stat-sub">Số tài khoản:</span>
+          <div class="row-gap">
+            <strong class="selectable" id="donate-stk">5566778110</strong>
+            <button class="btn btn-sm btn-cyan" id="btn-copy-stk" style="padding:2px 8px;">Copy</button>
+          </div>
+        </div>
+        <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
+          <span class="stat-sub">Chủ tài khoản:</span>
+          <strong>PHAM MINH TRI</strong>
+        </div>
+        <div class="row-gap" style="justify-content:space-between;">
+          <span class="stat-sub">Nội dung:</span>
+          <div class="row-gap">
+            <code class="selectable" id="donate-msg">Ung ho Social MMO Suite</code>
+            <button class="btn btn-sm" id="btn-copy-donate-msg" style="padding:2px 8px;">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL HƯỚNG DẪN GIAO DIỆN (ONBOARDING TOUR) -->
+  <div id="tour-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="card-header">
+        <div class="card-title" id="tour-title">Chào mừng đến với Social MMO Suite</div>
+        <span class="badge badge-cyan" id="tour-step-badge">Bước 1/4</span>
+      </div>
+      <p id="tour-body" style="color: var(--text-main); margin-bottom: 18px; line-height: 1.6;"></p>
+      <div class="row-gap" style="justify-content: space-between;">
+        <button id="btn-tour-skip" class="btn btn-ghost btn-sm">Bỏ qua</button>
+        <div class="row-gap">
+          <button id="btn-tour-prev" class="btn btn-sm">Quay lại</button>
+          <button id="btn-tour-next" class="btn btn-primary btn-sm">Tiếp theo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM / NHẬP COOKIE / NHẬP HÀNG LOẠT -->
+  <div id="account-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="card-header">
+        <div class="card-title" id="acc-modal-title">Thao tác tài khoản</div>
+        <button id="btn-close-acc-modal" class="btn btn-sm btn-ghost">Đóng</button>
+      </div>
+      <div id="acc-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL BẢO MẬT KÉT / XEM API KEY 20S / XÁC NHẬN XÓA -->
+  <div id="vault-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="card-header">
+        <div class="card-title" id="vault-modal-title">Bảo mật Két API</div>
+        <button id="btn-close-vault-modal" class="btn btn-sm btn-ghost">Đóng</button>
+      </div>
+      <div id="vault-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- HELP DRAWER (TRƯỢT BÊN PHẢI KHI BẤM ?) -->
+  <aside id="help-drawer" class="help-drawer hidden">
+    <div class="card-header">
+      <div class="card-title" id="help-title">Hướng dẫn sử dụng</div>
+      <button id="btn-close-help" class="btn btn-sm btn-ghost">Đóng</button>
+    </div>
+    <div class="help-drawer-body" id="help-body"></div>
+  </aside>
+
+  <!-- GIAO DIỆN CHÍNH -->
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-box">
+          <div class="brand-logo-wrap">
+            <div class="brand-logo">
+              <svg class="brand-logo-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path class="logo-stroke" d="M24.5 10.5H13.5L11.5 17L24.5 18.5L22.5 25.5H11.5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle class="logo-node-a" cx="24.5" cy="10.5" r="2.7"/>
+                <circle class="logo-node-b" cx="13.5" cy="10.5" r="2.7"/>
+                <circle class="logo-node-b" cx="11.5" cy="17" r="2.7"/>
+                <circle class="logo-node-a" cx="24.5" cy="18.5" r="2.7"/>
+                <circle class="logo-node-a" cx="22.5" cy="25.5" r="2.7"/>
+                <circle class="logo-node-c" cx="11.5" cy="25.5" r="2.7"/>
+              </svg>
+            </div>
+            <svg class="brand-santa-hat" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+              <path d="M5 24C8 12 19 4 30 9C27 14 25 19 25 24H5Z" fill="#E11D48"/>
+              <circle cx="31" cy="10" r="3.6" fill="#FFFFFF"/>
+              <rect x="3" y="21.5" width="24" height="5.5" rx="2.75" fill="#FFFFFF"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Social MMO Suite</div>
+            <div class="brand-sub">Noel Edition</div>
+          </div>
+        </div>
+        <nav class="nav-list">
+          <button class="nav-item active" data-tab="dashboard">📊 Tổng quan</button>
+          <button class="nav-item" data-tab="accounts">👥 Kho Tài Khoản (50+50)</button>
+          <button class="nav-item" data-tab="farm">🌱 Nuôi Nick Tự Động</button>
+          <button class="nav-item" data-tab="publish">🚀 Đăng Bài & Lên Lịch</button>
+          <button class="nav-item" data-tab="groups">💬 Nhóm Facebook</button>
+          <button class="nav-item" data-tab="ai">✨ Nội Dung AI & Chiến Dịch</button>
+          <button class="nav-item" data-tab="settings">🔑 Cài Đặt & API Keys</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <button id="btn-open-donate" class="donate-btn">☕ Ủng hộ tác giả Torisu</button>
+        <div class="torisu-badge">
+          <span>Made by Torisu</span>
+          <span id="sidebar-plan">v1.0.0</span>
+        </div>
+        <div id="sidebar-browser-status">Trình duyệt: đang kiểm tra...</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div class="noel-fairy-strip" aria-hidden="true">
+        <svg viewBox="0 0 1200 18" preserveAspectRatio="none">
+          <path d="M0 3 Q 75 13 150 3 T 300 3 T 450 3 T 600 3 T 750 3 T 900 3 T 1050 3 T 1200 3" stroke="rgba(245,199,107,0.38)" stroke-width="1.2" fill="none"/>
+          <circle class="bulb-a" cx="75" cy="9" r="3" fill="#f5c76b"/>
+          <circle class="bulb-b" cx="150" cy="4" r="3" fill="#fb7185"/>
+          <circle class="bulb-c" cx="225" cy="9" r="3" fill="#34d399"/>
+          <circle class="bulb-a" cx="300" cy="4" r="3" fill="#38bdf8"/>
+          <circle class="bulb-b" cx="375" cy="9" r="3" fill="#f5c76b"/>
+          <circle class="bulb-c" cx="450" cy="4" r="3" fill="#fb7185"/>
+          <circle class="bulb-a" cx="525" cy="9" r="3" fill="#34d399"/>
+          <circle class="bulb-b" cx="600" cy="4" r="3" fill="#f5c76b"/>
+          <circle class="bulb-c" cx="675" cy="9" r="3" fill="#38bdf8"/>
+          <circle class="bulb-a" cx="750" cy="4" r="3" fill="#fb7185"/>
+          <circle class="bulb-b" cx="825" cy="9" r="3" fill="#34d399"/>
+          <circle class="bulb-c" cx="900" cy="4" r="3" fill="#f5c76b"/>
+          <circle class="bulb-a" cx="975" cy="9" r="3" fill="#38bdf8"/>
+          <circle class="bulb-b" cx="1050" cy="4" r="3" fill="#fb7185"/>
+          <circle class="bulb-c" cx="1125" cy="9" r="3" fill="#34d399"/>
+        </svg>
+      </div>
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="topbar-title" id="page-title">Tổng quan hệ thống</h1>
+          <button class="help-btn" id="page-help-btn" data-help="dashboard" title="Xem hướng dẫn trang này">?</button>
+        </div>
+        <div class="topbar-actions">
+          <div class="theme-switcher" role="group" aria-label="Chọn giao diện">
+            <button class="theme-opt active" data-set-theme="midnight" title="Mẫu 1: Đêm Tuyết Bắc Âu">🌙 Đêm Tuyết</button>
+            <button class="theme-opt" data-set-theme="cozy" title="Mẫu 2: Ngôi Nhà Tuyết (Sáng)">☀️ Nhà Tuyết</button>
+            <button class="theme-opt" data-set-theme="aurora" title="Mẫu 3: Đông Cực Quang">✨ Cực Quang</button>
+          </div>
+          <button class="btn btn-sm btn-ghost btn-pill" id="btn-toggle-noel" title="Bật/tắt tuyết rơi & đèn Noel">❄️ Noel: Bật</button>
+          <button class="btn btn-sm btn-ghost btn-pill" id="btn-open-tour">🧭 Hướng dẫn</button>
+          <button class="btn btn-sm btn-danger btn-pill" id="btn-cancel-all">⏹ Dừng tác vụ</button>
+        </div>
+      </header>
+
+      <div class="content-scroll">
+        <!-- TAB 1: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel">
+          <div class="grid-4" style="margin-bottom: 18px;">
+            <div class="card kpi-card">
+              <span class="kpi-snow-mark">❄</span>
+              <div class="card-header">
+                <span class="kpi-head"><span class="kpi-icon">📘</span><span class="card-title">Facebook Vault</span></span>
+                <button class="help-btn" data-help="accounts_fb">?</button>
+              </div>
+              <div class="stat-value" id="dash-fb-count">0 / 50</div>
+              <div class="stat-sub" id="dash-fb-live">0 nick LIVE</div>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-snow-mark">❄</span>
+              <div class="card-header">
+                <span class="kpi-head"><span class="kpi-icon">🎵</span><span class="card-title">TikTok Vault</span></span>
+                <button class="help-btn" data-help="accounts_tiktok">?</button>
+              </div>
+              <div class="stat-value" id="dash-tt-count">0 / 50</div>
+              <div class="stat-sub" id="dash-tt-live">0 nick LIVE</div>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-snow-mark">❄</span>
+              <div class="card-header">
+                <span class="kpi-head"><span class="kpi-icon">🛡️</span><span class="card-title">Dung lượng Session</span></span>
+                <button class="help-btn" data-help="session_vault">?</button>
+              </div>
+              <div class="stat-value" id="dash-vault-kb">0 KB</div>
+              <div class="stat-sub">Nhẹ hơn 99% so với Chrome Profile</div>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-snow-mark">❄</span>
+              <div class="card-header">
+                <span class="kpi-head"><span class="kpi-icon">🗓️</span><span class="card-title">Lịch đăng chờ chạy</span></span>
+                <button class="help-btn" data-help="publish_meta_api">?</button>
+              </div>
+              <div class="stat-value" id="dash-pending-sch">0</div>
+              <div class="stat-sub" id="dash-groups-count">0 hội nhóm đã lưu</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Trạng thái kết nối API Keys</span>
+                <button class="help-btn" data-help="api_gemini">?</button>
+              </div>
+              <div id="dash-api-status" class="field" style="display:flex;flex-direction:column;gap:8px;"></div>
+              <button class="btn btn-primary btn-sm" id="btn-go-settings">Đi tới Cài Đặt & API Keys</button>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Bắt đầu nhanh cho người mới</span>
+                <button class="help-btn" data-help="dashboard">?</button>
+              </div>
+              <p class="stat-sub" style="margin-bottom: 10px;">
+                Không biết API Key là gì? Phần mềm đã có sẵn hướng dẫn chi tiết từng bước và tự động ẩn key sau khi bạn dán vào.
+              </p>
+              <div class="row-gap">
+                <button class="btn btn-sm btn-cyan" data-jump="accounts">1. Nạp Nick (FB/TikTok)</button>
+                <button class="btn btn-sm" data-jump="settings">2. Dán API Key</button>
+                <button class="btn btn-sm btn-emerald" data-jump="publish">3. Đăng Bài / Lên Lịch</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: ACCOUNTS VAULT (50 FB + 50 TIKTOK) -->
+        <section id="tab-accounts" class="tab-panel hidden">
+          <div class="row-gap" style="justify-content: space-between; margin-bottom: 12px;">
+            <div class="subtabs" style="margin-bottom: 0;">
+              <button class="subtab active" data-acc-platform="facebook">Facebook (<span id="lbl-fb-cap">0/50</span>)</button>
+              <button class="subtab" data-acc-platform="tiktok">TikTok (<span id="lbl-tt-cap">0/50</span>)</button>
+            </div>
+            <div class="row-gap">
+              <button class="btn btn-sm btn-cyan" id="btn-add-single-acc">+ Thêm 1 nick</button>
+              <button class="btn btn-sm btn-primary" id="btn-import-bulk-acc">📥 Nhập hàng loạt</button>
+              <button class="help-btn" data-help="session_vault" title="Session Vault là gì?">?</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tài khoản</th>
+                    <th>Trạng thái</th>
+                    <th>Session Vault</th>
+                    <th>Nhật ký gần nhất</th>
+                    <th>Thao tác nhanh (Chạy ngầm)</th>
+                  </tr>
+                </thead>
+                <tbody id="accounts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: FARM / WARMUP -->
+        <section id="tab-farm" class="tab-panel hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">🌱 Nuôi Nick Facebook (Chạy Ngầm)</span>
+                <button class="help-btn" data-help="farm_fb">?</button>
+              </div>
+              <div class="field">
+                <label>Chọn nick Facebook cần nuôi (giữ Ctrl để chọn nhiều):</label>
+                <select id="farm-fb-select" class="select" multiple size="5"></select>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label>Số lượt lướt bảng tin:</label>
+                  <input id="farm-fb-rounds" type="number" class="input" value="4" min="1" max="20" />
+                </div>
+                <div class="field">
+                  <label>Tỷ lệ thả Like (0 - 1):</label>
+                  <input id="farm-fb-like" type="number" class="input" value="0.15" step="0.05" min="0" max="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Link Fanpage / Bài viết muốn ghé thăm (tùy chọn):</label>
+                <input id="farm-fb-target" type="text" class="input" placeholder="https://www.facebook.com/..." />
+              </div>
+              <button id="btn-run-fb-farm" class="btn btn-primary">▶ Chạy Nuôi Nick FB Ngầm</button>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">🎵 Nuôi Nick TikTok (Chạy Ngầm)</span>
+                <button class="help-btn" data-help="farm_tiktok">?</button>
+              </div>
+              <div class="field">
+                <label>Chọn nick TikTok cần nuôi:</label>
+                <select id="farm-tt-select" class="select" multiple size="5"></select>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label>Số video xem trên For You:</label>
+                  <input id="farm-tt-videos" type="number" class="input" value="6" min="1" max="30" />
+                </div>
+                <div class="field">
+                  <label>Tỷ lệ thả tim (0 - 1):</label>
+                  <input id="farm-tt-like" type="number" class="input" value="0.2" step="0.05" min="0" max="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Từ khóa tìm kiếm định hình tệp (tùy chọn):</label>
+                <input id="farm-tt-topic" type="text" class="input" placeholder="vd: việc làm, mẹo văn phòng..." />
+              </div>
+              <button id="btn-run-tt-farm" class="btn btn-cyan">▶ Chạy Nuôi Nick TikTok Ngầm</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PUBLISH & SCHEDULE -->
+        <section id="tab-publish" class="tab-panel hidden">
+          <div class="subtabs">
+            <button class="subtab active" data-pub-tab="meta">📘 Fanpage & Story (Meta API)</button>
+            <button class="subtab" data-pub-tab="groups">👥 Đăng Hội Nhóm FB (Ngầm)</button>
+            <button class="subtab" data-pub-tab="tiktok">🎬 Đăng TikTok (Truyền thống)</button>
+            <button class="subtab" data-pub-tab="youtube">▶️ Đăng YouTube (API)</button>
+            <button class="subtab" data-pub-tab="schedule">🗓 Lịch Đăng Tổng Hợp</button>
+          </div>
+
+          <!-- Subtab: Meta API -->
+          <div id="pub-meta" class="pub-panel card">
+            <div class="card-header">
+              <span class="card-title">Đăng Bài / Story Fanpage qua Meta Graph API (Siêu nhẹ)</span>
+              <button class="help-btn" data-help="publish_meta_api">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label>Loại đăng Fanpage:</label>
+                  <select id="meta-post-type" class="select">
+                    <option value="post">Bài viết Fanpage (Chữ / Ảnh / Hẹn giờ)</option>
+                    <option value="story">Story Ảnh Fanpage</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Nội dung bài viết:</label>
+                  <textarea id="meta-post-msg" class="textarea" rows="5" placeholder="Nhập nội dung bài viết Fanpage..."></textarea>
+                </div>
+              </div>
+              <div>
+                <div class="field">
+                  <label>Đường dẫn ảnh (mỗi dòng 1 file, hoặc bấm Chọn ảnh):</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-pick-meta-imgs">📂 Chọn ảnh từ máy</button>
+                  </div>
+                  <textarea id="meta-post-imgs" class="textarea" rows="2" placeholder="C:\path\image.jpg"></textarea>
+                </div>
+                <div class="field">
+                  <label>Hẹn giờ đăng (để trống nếu đăng ngay, cách hiện tại >=10 phút):</label>
+                  <input id="meta-post-sched" type="datetime-local" class="input" />
+                </div>
+                <div class="row-gap">
+                  <button id="btn-pub-meta" class="btn btn-primary">🚀 Thực hiện qua Meta API</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab: FB Groups & Profile/Story -->
+          <div id="pub-groups" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">Đăng Hội Nhóm / Tường Cá Nhân / Story bằng Session Vault (Ngầm)</span>
+              <button class="help-btn" data-help="publish_groups">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label>Chọn nick Facebook thực hiện:</label>
+                  <select id="pub-fb-account" class="select"></select>
+                </div>
+                <div class="field">
+                  <label>Kênh đăng:</label>
+                  <select id="pub-fb-mode" class="select">
+                    <option value="groups">Đăng vào danh sách Hội Nhóm đã chọn</option>
+                    <option value="profile">Đăng lên Tường cá nhân</option>
+                    <option value="story">Đăng lên Story cá nhân (cần ảnh)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Nội dung bài viết:</label>
+                  <textarea id="pub-fb-content" class="textarea" rows="4" placeholder="Nội dung bài đăng..."></textarea>
+                </div>
+              </div>
+              <div>
+                <div class="field">
+                  <label>Chọn ảnh đính kèm:</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-pick-fb-imgs">📂 Chọn ảnh</button>
+                  </div>
+                  <textarea id="pub-fb-imgs" class="textarea" rows="2" placeholder="Đường dẫn ảnh..."></textarea>
+                </div>
+                <div class="field">
+                  <label>Danh sách URL nhóm mục tiêu (nếu chọn Đăng Hội Nhóm):</label>
+                  <select id="pub-fb-groups-select" class="select" multiple size="4"></select>
+                </div>
+                <div class="row-gap">
+                  <button id="btn-pub-fb-now" class="btn btn-primary">▶ Chạy đăng ngầm ngay</button>
+                  <button id="btn-sched-fb" class="btn btn-ghost">🗓 Thêm vào lịch đăng</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab: TikTok Traditional -->
+          <div id="pub-tiktok" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">Đăng Video TikTok (Cách Truyền Thống — Chạy Ngầm)</span>
+              <button class="help-btn" data-help="publish_tiktok">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label>Chọn nick TikTok đăng video:</label>
+                  <select id="pub-tt-account" class="select"></select>
+                </div>
+                <div class="field">
+                  <label>File Video (.mp4 / .mov):</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-pick-tt-video">📂 Chọn file video</button>
+                  </div>
+                  <input id="pub-tt-video" type="text" class="input" placeholder="C:\path\video.mp4" />
+                </div>
+              </div>
+              <div>
+                <div class="field">
+                  <label>Mô tả & Hashtags:</label>
+                  <textarea id="pub-tt-caption" class="textarea" rows="4" placeholder="Nhập tiêu đề video + #hashtag..."></textarea>
+                </div>
+                <div class="field">
+                  <label>Hẹn giờ đăng trên app (tùy chọn):</label>
+                  <input id="pub-tt-sched" type="datetime-local" class="input" />
+                </div>
+                <div class="row-gap">
+                  <button id="btn-pub-tt-now" class="btn btn-cyan">🎬 Đăng TikTok ngay</button>
+                  <button id="btn-sched-tt" class="btn btn-ghost">🗓 Hẹn giờ đăng TikTok</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab: YouTube API -->
+          <div id="pub-youtube" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">Đăng Video / Shorts lên YouTube qua API</span>
+              <button class="help-btn" data-help="publish_youtube">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label>File Video:</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-pick-yt-video">📂 Chọn video</button>
+                  </div>
+                  <input id="pub-yt-video" type="text" class="input" placeholder="C:\path\video.mp4" />
+                </div>
+                <div class="field">
+                  <label>Tiêu đề Video:</label>
+                  <input id="pub-yt-title" type="text" class="input" placeholder="Tiêu đề hấp dẫn..." />
+                </div>
+              </div>
+              <div>
+                <div class="field">
+                  <label>Mô tả Video:</label>
+                  <textarea id="pub-yt-desc" class="textarea" rows="4" placeholder="Mô tả chi tiết..."></textarea>
+                </div>
+                <div class="field">
+                  <label>Chế độ hiển thị:</label>
+                  <select id="pub-yt-privacy" class="select">
+                    <option value="public">Công khai (Public)</option>
+                    <option value="unlisted">Không công khai (Unlisted)</option>
+                    <option value="private">Riêng tư (Private)</option>
+                  </select>
+                </div>
+                <button id="btn-pub-yt" class="btn btn-emerald">▶️ Tải lên YouTube API</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab: Schedules Table -->
+          <div id="pub-schedule" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">🗓 Danh sách Lịch Đăng Tự Động (Tự chạy khi app đang mở)</span>
+              <button class="btn btn-sm" id="btn-refresh-schedules">Làm mới</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tiêu đề / Kênh</th>
+                    <th>Thời gian chạy</th>
+                    <th>Trạng thái</th>
+                    <th>Kết quả</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="schedules-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: GROUPS -->
+        <section id="tab-groups" class="tab-panel hidden">
+          <div class="grid-2" style="margin-bottom: 16px;">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">🔍 Quét & Tham Gia Hội Nhóm (Ngầm)</span>
+                <button class="help-btn" data-help="groups_scan">?</button>
+              </div>
+              <div class="field">
+                <label>Chọn nick Facebook:</label>
+                <select id="grp-fb-account" class="select"></select>
+              </div>
+              <div class="field">
+                <label>Từ khóa tìm nhóm (để trống = quét nhóm đã tham gia):</label>
+                <input id="grp-keyword" type="text" class="input" placeholder="vd: việc làm bình dương, tuyển dụng..." />
+              </div>
+              <div class="row-gap">
+                <button id="btn-scan-groups" class="btn btn-primary">🔍 Quét nhóm</button>
+                <button id="btn-join-selected-groups" class="btn btn-cyan">➕ Tham gia nhóm đã tích</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">📋 Thêm nhanh URL Nhóm thủ công</span>
+                <button class="help-btn" data-help="groups_scan">?</button>
+              </div>
+              <div class="field">
+                <label>Dán link nhóm Facebook (mỗi dòng 1 link):</label>
+                <textarea id="grp-manual-urls" class="textarea" rows="3" placeholder="https://www.facebook.com/groups/..."></textarea>
+              </div>
+              <button id="btn-add-groups-manual" class="btn btn-sm btn-emerald">+ Lưu vào danh sách nhóm</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Danh sách Hội Nhóm đã lưu (<span id="grp-total-lbl">0</span>)</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:36px;"><input type="checkbox" id="grp-check-all" /></th>
+                    <th>Tên nhóm</th>
+                    <th>Link nhóm</th>
+                    <th>Trạng thái</th>
+                    <th>Xóa</th>
+                  </tr>
+                </thead>
+                <tbody id="groups-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: AI CONTENT & TOPICS -->
+        <section id="tab-ai" class="tab-panel hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">📁 Chiến dịch / Nội dung gốc</span>
+                <button class="help-btn" data-help="ai_content">?</button>
+              </div>
+              <div class="field">
+                <label>Tên chiến dịch / Công việc / Sản phẩm:</label>
+                <input id="topic-title" type="text" class="input" placeholder="vd: Tuyển công nhân KCN / Sản phẩm mới..." />
+              </div>
+              <div class="field">
+                <label>Thông tin chi tiết (địa điểm, lương, quyền lợi, liên hệ...):</label>
+                <textarea id="topic-content" class="textarea" rows="5" placeholder="Nhập thông tin thực tế để AI viết bài chính xác..."></textarea>
+              </div>
+              <div class="row-gap" style="margin-bottom: 12px;">
+                <button id="btn-save-topic" class="btn btn-sm btn-emerald">💾 Lưu Chiến Dịch</button>
+              </div>
+              <div id="topics-list" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">✨ Trợ lý Viết Bài AI (Gemini)</span>
+                <button class="help-btn" data-help="ai_content">?</button>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label>Loại bài muốn viết:</label>
+                  <select id="ai-content-type" class="select">
+                    <option value="fb_group">Bài đăng Hội Nhóm Facebook</option>
+                    <option value="fb_fanpage">Bài đăng Fanpage chuyên nghiệp</option>
+                    <option value="fb_story">Câu chữ ngắn cho Story</option>
+                    <option value="tiktok_caption">Caption + Hashtags TikTok</option>
+                    <option value="youtube_desc">Tiêu đề & Mô tả YouTube</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Giọng văn:</label>
+                  <input id="ai-tone" type="text" class="input" value="Thân thiện, rõ ràng, thu hút" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Yêu cầu thêm (tùy chọn):</label>
+                <input id="ai-custom-prompt" type="text" class="input" placeholder="vd: Nhấn mạnh nhận việc ngay không mất phí..." />
+              </div>
+              <button id="btn-ai-generate" class="btn btn-primary" style="margin-bottom: 10px;">✨ Viết bài bằng AI</button>
+              <div class="field">
+                <label>Kết quả AI tạo ra:</label>
+                <textarea id="ai-output" class="textarea" rows="6" placeholder="Nội dung AI tạo sẽ hiện ở đây..."></textarea>
+              </div>
+              <div class="row-gap">
+                <button id="btn-ai-copy" class="btn btn-sm">📋 Copy nội dung</button>
+                <button id="btn-ai-send-meta" class="btn btn-sm btn-cyan">→ Gửi sang Fanpage</button>
+                <button id="btn-ai-send-groups" class="btn btn-sm btn-cyan">→ Gửi sang Hội Nhóm</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: SETTINGS & API KEYS -->
+        <section id="tab-settings" class="tab-panel hidden">
+          <!-- TRUNG TÂM BẢO MẬT 4 LỚP & XÓA TẤT CẢ -->
+          <div class="card security-banner">
+            <div class="card-header">
+              <div class="card-title">
+                <span>🛡️ Trung Tâm Bảo Mật 4 Lớp & Quản Lý Két API</span>
+                <button class="help-btn" data-help="vault_security" title="Cách hoạt động bảo mật 4 lớp">?</button>
+              </div>
+              <div class="row-gap">
+                <button id="btn-set-vault-pass" class="btn btn-sm btn-primary">🔐 Đặt / Đổi Mật Khẩu Két</button>
+                <button id="btn-disable-vault-pass" class="btn btn-sm btn-ghost hidden">🔓 Tắt Mật Khẩu Két</button>
+                <button id="btn-clear-all-secrets" class="btn btn-sm btn-danger">🗑️ Xóa TẤT CẢ API Keys</button>
+              </div>
+            </div>
+            <p class="stat-sub">
+              Mặc định khóa xem lại Key để chống lộ màn hình. Nếu muốn xem lại Key đã lưu, hãy đặt <strong>Mật khẩu két</strong> — mỗi lần bấm Con mắt (👁) sẽ yêu cầu mật khẩu và tự ẩn lại sau 20 giây.
+            </p>
+            <div class="security-layers-grid" id="sec-layers-status">
+              <div class="sec-layer-box">
+                <div class="sec-layer-title">Lớp 1 • Mã hóa ổ đĩa</div>
+                <span class="badge badge-green" id="sec-layer-disk">AES-256-GCM</span>
+              </div>
+              <div class="sec-layer-box">
+                <div class="sec-layer-title">Lớp 2 • Khóa API nội bộ</div>
+                <span class="badge badge-green" id="sec-layer-token">Token phiên app</span>
+              </div>
+              <div class="sec-layer-box">
+                <div class="sec-layer-title">Lớp 3 • Mật khẩu két</div>
+                <span class="badge badge-slate" id="sec-layer-vault">Đang tắt</span>
+              </div>
+              <div class="sec-layer-box">
+                <div class="sec-layer-title">Lớp 4 • Chống nhìn trộm</div>
+                <span class="badge badge-cyan">Tự ẩn sau 20 giây</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Gemini Card -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">🤖 Google Gemini AI Key</span>
+                <div class="row-gap">
+                  <button class="btn btn-sm btn-ghost" data-help="api_gemini">Hướng dẫn lấy Key (?)</button>
+                </div>
+              </div>
+              <p class="stat-sub" style="margin-bottom: 10px;">
+                Dán key vào ô dưới và bấm Lưu — key sẽ được <strong>mã hóa & tự động ẩn đi</strong> hoàn toàn trên giao diện.
+              </p>
+              <div class="field">
+                <label>Các Key đã lưu (bấm 👁 để xem 20s, × để xóa từng key):</label>
+                <div id="gemini-keys-list">Chưa có key nào.</div>
+              </div>
+              <div class="field">
+                <label>Dán Gemini API Key mới:</label>
+                <input id="set-gemini-key" type="password" class="input" autocomplete="off" placeholder="Dán key AIza... vào đây" />
+              </div>
+              <div class="field">
+                <label>Model Gemini:</label>
+                <select id="set-gemini-model" class="select">
+                  <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Nhanh, tiết kiệm)</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                </select>
+              </div>
+              <div class="row-gap">
+                <button id="btn-save-gemini" class="btn btn-primary btn-sm">💾 Lưu & Ẩn Key</button>
+                <button id="btn-test-gemini" class="btn btn-sm btn-emerald">🔌 Test kết nối</button>
+                <button class="btn btn-sm btn-ghost" data-ext="https://aistudio.google.com/apikey">🌐 Mở Google AI Studio</button>
+              </div>
+            </div>
+
+            <!-- Meta Graph API Card -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">📘 Meta Graph API (Fanpage & Story)</span>
+                <button class="btn btn-sm btn-ghost" data-help="api_meta">Hướng dẫn lấy Token (?)</button>
+              </div>
+              <p class="stat-sub" style="margin-bottom: 10px;">
+                Đăng bài & lên lịch Fanpage siêu nhẹ qua API chính thức, không cần mở Chrome.
+              </p>
+              <div class="field" id="meta-saved-status">Chưa cấu hình Meta API.</div>
+              <div class="field">
+                <label>Fanpage ID:</label>
+                <input id="set-meta-pageid" type="text" class="input" placeholder="Dãy số Page ID..." />
+              </div>
+              <div class="field">
+                <label>Page Access Token (sẽ ẩn sau khi lưu):</label>
+                <input id="set-meta-token" type="password" class="input" autocomplete="off" placeholder="Dán token EAA... vào đây" />
+              </div>
+              <div class="row-gap">
+                <button id="btn-save-meta" class="btn btn-primary btn-sm">💾 Lưu & Ẩn Token</button>
+                <button id="btn-test-meta" class="btn btn-sm btn-emerald">🔌 Test Fanpage</button>
+                <button id="btn-reveal-meta" class="btn btn-sm btn-ghost hidden" data-reveal-provider="meta">👁 Xem Token</button>
+                <button id="btn-clear-meta" class="btn btn-sm btn-danger">Xóa</button>
+                <button class="btn btn-sm btn-ghost" data-ext="https://developers.facebook.com/tools/explorer/">🌐 Graph Explorer</button>
+              </div>
+            </div>
+
+            <!-- YouTube OAuth Card -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">▶️ YouTube Data API (OAuth)</span>
+                <button class="btn btn-sm btn-ghost" data-help="api_youtube">Hướng dẫn lấy JSON (?)</button>
+              </div>
+              <div class="field" id="yt-saved-status">Chưa cấu hình YouTube OAuth.</div>
+              <div class="field">
+                <label>Dán nội dung file OAuth JSON (sẽ ẩn sau khi lưu):</label>
+                <textarea id="set-yt-json" class="textarea" rows="3" placeholder='{"installed":{"client_id":"...","client_secret":"..."}}'></textarea>
+              </div>
+              <div class="row-gap">
+                <button id="btn-save-yt" class="btn btn-primary btn-sm">💾 Lưu & Ẩn OAuth</button>
+                <button id="btn-connect-yt" class="btn btn-sm btn-cyan">🔗 Kết nối Google YouTube</button>
+                <button id="btn-reveal-yt" class="btn btn-sm btn-ghost hidden" data-reveal-provider="youtube">👁 Xem OAuth</button>
+                <button id="btn-clear-yt" class="btn btn-sm btn-danger">Xóa</button>
+              </div>
+            </div>
+
+            <!-- Google Sheets & Engine Card -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">⚙️ Google Sheets & Chế Độ Chạy Ngầm</span>
+                <button class="btn btn-sm btn-ghost" data-help="api_sheets">Hướng dẫn Webhook (?)</button>
+              </div>
+              <div class="field" id="sheets-saved-status">Chưa cấu hình Webhook.</div>
+              <div class="field">
+                <label>Dán URL Google Sheets Webhook (sẽ ẩn sau khi lưu):</label>
+                <input id="set-sheets-url" type="password" class="input" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" />
+              </div>
+              <div class="row-gap" style="margin-bottom: 14px;">
+                <button id="btn-save-sheets" class="btn btn-primary btn-sm">💾 Lưu & Ẩn URL</button>
+                <button id="btn-test-sheets" class="btn btn-sm btn-emerald">🔌 Test Webhook</button>
+                <button id="btn-reveal-sheets" class="btn btn-sm btn-ghost hidden" data-reveal-provider="sheets">👁 Xem URL</button>
+                <button id="btn-clear-sheets" class="btn btn-sm btn-danger">Xóa</button>
+              </div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+              <div class="field">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                  <input id="set-headless-toggle" type="checkbox" checked />
+                  <span>Chạy ngầm hoàn toàn (Ẩn cửa sổ Chrome khi nuôi nick & đăng bài)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- LIVE CONSOLE -->
+      <section class="console-bar">
+        <div class="console-header">
+          <span>🖥 Nhật ký chạy ngầm (Realtime Console)</span>
+          <div class="row-gap">
+            <button id="btn-clear-logs" class="btn btn-sm btn-ghost">Xóa log</button>
+            <button id="btn-toggle-console" class="btn btn-sm btn-ghost">Thu gọn / Mở</button>
+          </div>
+        </div>
+        <div id="console-logs" class="console-logs"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

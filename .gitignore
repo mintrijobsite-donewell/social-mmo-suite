@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+profiles/
+tools/keygen-private/
+*.pem
+*.log
+.DS_Store
+Thumbs.db
+license-server/wrangler.toml
+license-server/.wrangler/
+release-package/
+.env
+.env.*
