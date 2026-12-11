@@ -150,6 +150,11 @@ class LicenseManager {
       };
     }
 
+    const rawExpires = check.payload.expiresAt || 'never';
+    const isLifetime = rawExpires === 'never';
+    const remainingMs = isLifetime ? null : Math.max(0, Date.parse(rawExpires) - Date.now());
+    const remainingDays = isLifetime ? null : Math.ceil(remainingMs / 86400000);
+
     return {
       valid: true,
       reason: 'Đã kích hoạt bản quyền hợp lệ',
@@ -158,8 +163,11 @@ class LicenseManager {
         issuedTo: check.payload.issuedTo || 'Người dùng',
         plan: check.payload.plan || 'Pro',
         hwidScope: check.payload.hwid,
-        expiresAt: check.payload.expiresAt || 'never',
-        issuedAt: check.payload.issuedAt || ''
+        expiresAt: rawExpires,
+        issuedAt: check.payload.issuedAt || '',
+        isLifetime,
+        remainingMs,
+        remainingDays
       },
       brand: 'Made by Torisu'
     };

@@ -1019,3 +1019,47 @@ tr:hover td { background: var(--bg-hover); }
 .toast.error {
   border-color: var(--rose);
 }
+
+.lic-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+.lic-countdown.lifetime {
+  border-color: rgba(245, 199, 107, 0.45);
+  background: rgba(245, 199, 107, 0.12);
+  color: var(--amber);
+}
+.lic-countdown.ok {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--emerald);
+}
+.lic-countdown.warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber);
+}
+.lic-countdown.danger {
+  border-color: rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.14);
+  color: var(--rose);
+}
+
+#farm-fb-select,
+#farm-tt-select,
+#pub-fb-account,
+#pub-tt-account,
+#grp-fb-account,
+#pub-fb-groups-select {
+  font-variant-numeric: tabular-nums;
+}

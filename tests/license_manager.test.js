@@ -85,10 +85,25 @@ test('LicenseManager activates, persists, and deactivates cleanly', () => {
     const act = mgr.activate(key);
     assert.equal(act.valid, true);
     assert.equal(act.license.issuedTo, 'HR Team');
+    assert.equal(act.license.isLifetime, true);
+    assert.equal(act.license.remainingMs, null);
     assert.equal(act.brand, 'Made by Torisu');
 
     const mgrReload = new LicenseManager(tmpDir, { publicKeyPem: pubPem, hwidOverride: 'TRS-1111-2222-3333' });
     assert.equal(mgrReload.getStatus().valid, true);
+
+    const timedKey = issueTestKey(privPem, {
+      app: 'social-mmo-suite',
+      issuedTo: 'Timed User',
+      plan: 'Pro 7 Ngày',
+      hwid: 'TRS-1111-2222-3333',
+      expiresAt: new Date(Date.now() + 3 * 86400000 + 3600000).toISOString()
+    });
+    const timedAct = mgrReload.activate(timedKey);
+    assert.equal(timedAct.valid, true);
+    assert.equal(timedAct.license.isLifetime, false);
+    assert.ok(timedAct.license.remainingMs > 3 * 86400000);
+    assert.ok(timedAct.license.remainingDays >= 4);
 
     mgrReload.deactivate();
     assert.equal(mgrReload.getStatus().valid, false);

@@ -40,6 +40,8 @@
     apiToken: '',
     revealTimer: null,
     pollTimer: null,
+    license: null,
+    licCountdownTimer: null,
     tourIndex: 0
   };
 
@@ -310,18 +312,99 @@
     }
   }
 
+  function stopLicenseCountdownTimer() {
+    if (state.licCountdownTimer) {
+      clearInterval(state.licCountdownTimer);
+      state.licCountdownTimer = null;
+    }
+  }
+
+  function formatLicenseCountdown(lic) {
+    if (!lic) return null;
+    if (lic.isLifetime || !lic.expiresAt || lic.expiresAt === 'never') {
+      return {
+        text: '👑 Bản quyền Vĩnh viễn',
+        cls: 'lifetime',
+        tooltip: 'Bản quyền không giới hạn thời gian',
+        expired: false
+      };
+    }
+    const expMs = Date.parse(lic.expiresAt);
+    const remainMs = expMs - Date.now();
+    if (!Number.isFinite(expMs) || remainMs <= 0) {
+      return {
+        text: '⛔ Bản quyền đã hết hạn',
+        cls: 'danger',
+        tooltip: Number.isFinite(expMs) ? `Hết hạn: ${new Date(expMs).toLocaleString('vi-VN')}` : 'Bản quyền đã hết hạn',
+        expired: true
+      };
+    }
+    const totalMins = Math.floor(remainMs / 60000);
+    const days = Math.floor(totalMins / (60 * 24));
+    const hours = Math.floor((totalMins % (60 * 24)) / 60);
+    const mins = totalMins % 60;
+    let text = '';
+    if (days >= 1) {
+      text = `⏳ Còn ${days} ngày ${hours} giờ`;
+    } else if (hours >= 1) {
+      text = `⏳ Còn ${hours} giờ ${mins} phút`;
+    } else {
+      text = `⏳ Còn ${Math.max(1, mins)} phút`;
+    }
+    const cls = remainMs <= 12 * 3600000 ? 'danger' : remainMs <= 48 * 3600000 ? 'warn' : 'ok';
+    return {
+      text,
+      cls,
+      tooltip: `Hết hạn: ${new Date(expMs).toLocaleString('vi-VN')}`,
+      expired: false
+    };
+  }
+
+  function renderLicenseCountdown() {
+    const el = $('#sidebar-lic-countdown');
+    if (!el) return;
+    const info = formatLicenseCountdown(state.license);
+    if (!info) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      el.title = '';
+      return;
+    }
+    el.className = `lic-countdown ${info.cls}`;
+    el.textContent = info.text;
+    el.title = info.tooltip || '';
+    if (info.expired) {
+      stopLicenseCountdownTimer();
+      checkLicense().catch(() => {});
+    }
+  }
+
+  function startLicenseCountdownTimer() {
+    stopLicenseCountdownTimer();
+    if (!state.license || state.license.isLifetime || !state.license.expiresAt || state.license.expiresAt === 'never') {
+      return;
+    }
+    state.licCountdownTimer = setInterval(renderLicenseCountdown, 60000);
+  }
+
   async function checkLicense() {
     const res = await api('/api/license/status');
     $('#lic-hwid').textContent = res.hwid || 'UNKNOWN';
     if (!res.valid) {
+      state.license = null;
+      stopLicenseCountdownTimer();
+      renderLicenseCountdown();
       $('#license-overlay').classList.remove('hidden');
       return false;
     }
     stopLicensePolling();
     $('#license-overlay').classList.add('hidden');
+    state.license = res.license || null;
     if (res.license) {
       $('#sidebar-plan').textContent = `${res.license.plan} • v1.0`;
     }
+    renderLicenseCountdown();
+    startLicenseCountdownTimer();
     return true;
   }
 
@@ -424,17 +507,18 @@
     const list = state.accounts[state.accPlatform] || [];
     const tbody = $('#accounts-tbody');
     if (list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">Chưa có tài khoản ${state.accPlatform} nào. Bấm "+ Thêm 1 nick" hoặc "Nhập hàng loạt" ở trên (tối đa 50 nick).</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">Chưa có tài khoản ${state.accPlatform} nào. Bấm "+ Thêm 1 nick" hoặc "Nhập hàng loạt" ở trên (tối đa 50 nick).</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = list.map((acc) => {
+    tbody.innerHTML = list.map((acc, idx) => {
       const sizeKb = acc.sessionSizeBytes ? `${Math.max(1, Math.round(acc.sessionSizeBytes / 1024))} KB` : '0 KB';
       const autoLoginBtn = acc.platform === 'facebook' && acc.hasPassword
         ? `<button class="btn btn-sm" data-acc-act="autologin" data-id="${acc.id}">Auto Login</button>`
         : '';
       return `
         <tr>
+          <td style="text-align:center;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;">${String(idx + 1).padStart(2, '0')}</td>
           <td>
             <div style="font-weight:700;">${escapeHtml(acc.displayName || acc.identifier)}</div>
             <div class="stat-sub selectable">${escapeHtml(acc.identifier)} ${acc.has2FA ? '• 2FA' : ''}</div>
@@ -462,10 +546,10 @@
 
   function renderAccountSelectors() {
     const fbOpts = state.accounts.facebook.map(
-      (a) => `<option value="${a.id}">${escapeHtml(a.displayName || a.identifier)} [${a.status}]</option>`
+      (a, idx) => `<option value="${a.id}">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(a.displayName || a.identifier)} [${a.status}]</option>`
     ).join('');
     const ttOpts = state.accounts.tiktok.map(
-      (a) => `<option value="${a.id}">@${escapeHtml(a.identifier)} [${a.status}]</option>`
+      (a, idx) => `<option value="${a.id}">${String(idx + 1).padStart(2, '0')}. @${escapeHtml(a.identifier)} [${a.status}]</option>`
     ).join('');
 
     $('#farm-fb-select').innerHTML = fbOpts;
@@ -493,7 +577,7 @@
       `).join('');
     }
     $('#pub-fb-groups-select').innerHTML = state.groups
-      .map((g) => `<option value="${escapeHtml(g.url)}">${escapeHtml(g.name)}</option>`)
+      .map((g, idx) => `<option value="${escapeHtml(g.url)}">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(g.name)}</option>`)
       .join('');
   }
 
