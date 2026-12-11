@@ -132,6 +132,22 @@ const HELP_TOPICS = {
     ],
     tips: ['Mỗi nick chỉ nên xin vào 5-10 nhóm mỗi ngày để giữ độ an toàn.']
   },
+  ai_topics: {
+    title: 'Chiến dịch / Nội dung gốc',
+    summary: 'Lưu trữ sẵn thông tin thực tế của từng công việc tuyển dụng, sản phẩm hoặc chiến dịch MMO để tái sử dụng nhanh mỗi khi cần AI viết bài.',
+    prerequisites: [
+      'Thông tin thực tế, chính xác của chiến dịch (tên vị trí/sản phẩm, địa điểm, mức lương/giá bán, quyền lợi, thông tin liên hệ...).'
+    ],
+    steps: [
+      'Bước 1: Nhập tên chiến dịch vào ô "Tên chiến dịch / Công việc / Sản phẩm".',
+      'Bước 2: Điền đầy đủ dữ liệu thực tế vào ô "Thông tin chi tiết" rồi bấm "Lưu Chiến Dịch".',
+      'Bước 3: Khi cần dùng lại, bấm trực tiếp vào tên một chiến dịch trong danh sách bên dưới để nạp nhanh nội dung lên form cho Trợ lý AI ở cột phải; bấm "Xóa" nếu không còn sử dụng.'
+    ],
+    tips: [
+      'Nội dung gốc càng rõ số liệu thực tế (lương, ca làm, địa chỉ, SĐT/Zalo) thì AI bên cột phải viết bài càng sát và ít bịa thông tin.',
+      'Mọi chiến dịch được lưu cục bộ trên máy nên bạn có thể tái sử dụng nhiều lần cho nhiều nền tảng khác nhau.'
+    ]
+  },
   ai_content: {
     title: 'Trợ Lý Viết Bài AI (Gemini)',
     summary: 'Tự động tạo bài đăng tuyển dụng, bài bán hàng MMO, caption TikTok, câu chữ Story từ thông tin chiến dịch gốc.',

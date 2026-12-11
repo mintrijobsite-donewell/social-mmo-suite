@@ -61,6 +61,8 @@ test('Express app enforces license gate, exposes help, masks API keys, and serve
     const helpBody = await helpRes.json();
     assert.ok(helpBody.topics.api_gemini);
     assert.ok(helpBody.topics.session_vault);
+    assert.ok(helpBody.topics.ai_topics);
+    assert.ok(helpBody.topics.ai_content);
 
     // 3. Activate license
     const validKey = signKey(privPem, 'TRS-TEST-0001-0002');
