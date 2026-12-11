@@ -183,7 +183,9 @@ class SecretsStore {
       youtube: {
         hasClient: Boolean(ytClient && ytClient.client_id && ytClient.client_secret),
         connected: Boolean(ytClient && ytTokens && (ytTokens.refresh_token || ytTokens.access_token)),
-        clientIdPreview: ytClient && ytClient.client_id ? maskSecret(ytClient.client_id) : ''
+        clientIdPreview: ytClient && ytClient.client_id ? maskSecret(ytClient.client_id) : '',
+        channelTitle: (ytTokens && ytTokens.channelTitle) || '',
+        channelId: (ytTokens && ytTokens.channelId) || ''
       },
       sheets: {
         configured: Boolean(this.state.googleSheetsWebhook),

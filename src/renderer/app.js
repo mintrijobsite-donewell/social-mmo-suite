@@ -40,6 +40,7 @@
     newsMeta: null,
     activeNewsResult: null,
     metaSlots: ['08:30', '11:30', '19:30'],
+    scannedCombos: [],
     helpTopics: {},
     secretsSummary: null,
     apiToken: '',
@@ -214,6 +215,14 @@
     }
     toast('Hãy nhập đường dẫn file trực tiếp vào ô hoặc chạy qua cửa sổ ứng dụng Desktop.', true);
     return [];
+  }
+
+  async function pickLocalFolder(opts) {
+    if (window.torisuDesktop && window.torisuDesktop.pickFolder) {
+      return window.torisuDesktop.pickFolder(opts);
+    }
+    toast('Hãy dán đường dẫn thư mục trực tiếp vào ô hoặc chạy qua cửa sổ ứng dụng Desktop.', true);
+    return '';
   }
 
   // --- HELP DRAWER ---
@@ -473,7 +482,11 @@
     $('#dash-fb-live').textContent = `${st.facebook.live} nick LIVE • ${st.facebook.withSession} có Session`;
     $('#dash-tt-count').textContent = `${st.tiktok.count} / ${st.tiktok.max}`;
     $('#dash-tt-live').textContent = `${st.tiktok.live} nick LIVE • ${st.tiktok.withSession} có Session`;
-    $('#dash-vault-kb').textContent = `${st.totalSessionKB} KB`;
+    const totalReady = (st.facebook.withSession || 0) + (st.tiktok.withSession || 0);
+    const totalAccs = (st.facebook.count || 0) + (st.tiktok.count || 0);
+    if ($('#dash-vault-ready')) {
+      $('#dash-vault-ready').textContent = `${totalReady} / ${totalAccs}`;
+    }
     $('#dash-pending-sch').textContent = String(dash.pendingSchedulesCount || 0);
     $('#dash-groups-count').textContent = `${dash.groupsCount || 0} hội nhóm đã lưu`;
 
@@ -519,7 +532,6 @@
     }
 
     tbody.innerHTML = list.map((acc, idx) => {
-      const sizeKb = acc.sessionSizeBytes ? `${Math.max(1, Math.round(acc.sessionSizeBytes / 1024))} KB` : '0 KB';
       const autoLoginBtn = acc.platform === 'facebook' && acc.hasPassword
         ? `<button class="btn btn-sm" data-acc-act="autologin" data-id="${acc.id}">Auto Login</button>`
         : '';
@@ -533,7 +545,7 @@
           <td>${statusBadge(acc.status)}</td>
           <td>
             <span class="badge ${acc.hasSession ? 'badge-cyan' : 'badge-slate'}">
-              ${acc.hasSession ? `Vault (${sizeKb})` : 'Chưa có Session'}
+              ${acc.hasSession ? 'Đã lưu phiên' : 'Chưa có phiên'}
             </span>
           </td>
           <td class="stat-sub">${escapeHtml(acc.lastLog || '')}</td>
@@ -592,6 +604,11 @@
       const n = getSelectedValues('seed-tt-select').length;
       seedEl.textContent = `Đã chọn: ${n} nick`;
     }
+    const comboTtEl = $('#combo-tt-selected-count');
+    if (comboTtEl) {
+      const n = getSelectedValues('combo-tt-account').length;
+      comboTtEl.textContent = `Đã chọn: ${n} nick`;
+    }
   }
 
   function selectAccountsByMode(selectId, platform, mode) {
@@ -621,6 +638,7 @@
     const prevGrpFb = $('#grp-fb-account') ? $('#grp-fb-account').value : '';
     const prevFarmTt = getSelectedValues('farm-tt-select');
     const prevSeedTt = getSelectedValues('seed-tt-select');
+    const prevComboTt = getSelectedValues('combo-tt-account');
     const prevPubTt = getSelectedValues('pub-tt-account');
 
     const fbOpts = state.accounts.facebook.map(
@@ -638,6 +656,7 @@
 
     $('#farm-tt-select').innerHTML = ttOpts;
     if ($('#seed-tt-select')) $('#seed-tt-select').innerHTML = ttOpts;
+    if ($('#combo-tt-account')) $('#combo-tt-account').innerHTML = ttOpts;
     $('#pub-tt-account').innerHTML = ttOpts || '<option value="">-- Chưa có nick TikTok --</option>';
 
     restoreSelectedValues('farm-fb-select', prevFarmFb);
@@ -649,6 +668,7 @@
     }
     restoreSelectedValues('farm-tt-select', prevFarmTt);
     restoreSelectedValues('seed-tt-select', prevSeedTt);
+    restoreSelectedValues('combo-tt-account', prevComboTt);
     restoreSelectedValues('pub-tt-account', prevPubTt);
     updateSelectedCountBadges();
   }
@@ -868,26 +888,45 @@
     }
 
     const pageSelect = $('#meta-page-select');
-    if (pageSelect) {
-      const prevPage = pageSelect.value;
+    const comboPageSelect = $('#combo-meta-page');
+    [pageSelect, comboPageSelect].forEach((sel) => {
+      if (!sel) return;
+      const prevPage = sel.value;
       if (pages.length > 0) {
-        pageSelect.innerHTML = pages.map((p, idx) => `
+        sel.innerHTML = pages.map((p, idx) => `
           <option value="${escapeHtml(p.pageId)}">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(p.pageName || `Fanpage ${p.pageId}`)} (ID: ${escapeHtml(p.pageId)})</option>
         `).join('');
         if (prevPage && pages.some((p) => p.pageId === prevPage)) {
-          pageSelect.value = prevPage;
+          sel.value = prevPage;
         }
       } else {
-        pageSelect.innerHTML = '<option value="">-- Chưa cấu hình Fanpage (vào Cài Đặt để thêm) --</option>';
+        sel.innerHTML = '<option value="">-- Chưa cấu hình Fanpage (vào Cài Đặt để thêm) --</option>';
       }
-    }
+    });
+
+    const ytLabel = sec.youtube.connected
+      ? (sec.youtube.channelTitle ? `${sec.youtube.channelTitle} (Đã kết nối)` : `Đã kết nối OAuth (${sec.youtube.clientIdPreview})`)
+      : sec.youtube.hasClient
+        ? 'Đã lưu JSON OAuth — Vào Cài đặt bấm Kết nối Google YouTube'
+        : 'Chưa cấu hình YouTube OAuth trong Cài đặt';
 
     $('#yt-saved-status').innerHTML = sec.youtube.connected
-      ? `<span class="badge badge-green">Đã kết nối YouTube (${escapeHtml(sec.youtube.clientIdPreview)})</span>`
+      ? `<span class="badge badge-green">Đã kết nối: ${escapeHtml(sec.youtube.channelTitle || sec.youtube.clientIdPreview)}</span>`
       : sec.youtube.hasClient
         ? `<span class="badge badge-amber">Đã lưu OAuth (${escapeHtml(sec.youtube.clientIdPreview)}) — Hãy bấm Kết nối Google</span>`
         : '<span class="badge badge-slate">Chưa cấu hình YouTube OAuth</span>';
     $('#btn-reveal-yt').classList.toggle('hidden', !sec.youtube.hasClient);
+
+    if ($('#yt-active-channel')) {
+      $('#yt-active-channel').innerHTML = sec.youtube.connected
+        ? `<span class="badge badge-green">${escapeHtml(ytLabel)}</span>`
+        : `<span class="badge badge-amber">${escapeHtml(ytLabel)}</span>`;
+    }
+    if ($('#combo-yt-status')) {
+      $('#combo-yt-status').innerHTML = sec.youtube.connected
+        ? `<span class="badge badge-green">${escapeHtml(ytLabel)}</span>`
+        : `<span class="badge badge-slate">${escapeHtml(ytLabel)}</span>`;
+    }
 
     $('#sheets-saved-status').innerHTML = sec.sheets.configured
       ? `<span class="badge badge-green">Đã lưu & ẩn: ${escapeHtml(sec.sheets.webhookPreview)}</span>`
@@ -1378,6 +1417,7 @@
     if ($('#pub-prof-account')) $('#pub-prof-account').onchange = updateSelectedCountBadges;
     if ($('#pub-story-account')) $('#pub-story-account').onchange = updateSelectedCountBadges;
     if ($('#seed-tt-select')) $('#seed-tt-select').onchange = updateSelectedCountBadges;
+    if ($('#combo-tt-account')) $('#combo-tt-account').onchange = updateSelectedCountBadges;
 
     // Seeding Target TikTok Channel
     $('#btn-run-tt-seeding').onclick = async () => {
@@ -1685,6 +1725,18 @@
     };
 
     // YouTube API
+    if ($('#btn-yt-go-settings')) {
+      $('#btn-yt-go-settings').onclick = () => switchTab('settings');
+    }
+    if ($('#btn-yt-check-channel')) {
+      $('#btn-yt-check-channel').onclick = async () => {
+        try {
+          const res = await api('/api/settings/youtube/test', { method: 'POST' });
+          renderSecrets(res.secrets);
+          toast(res.message, !res.ok);
+        } catch (e) { toast(e.message, true); }
+      };
+    }
     $('#btn-pub-yt').onclick = async () => {
       try {
         const res = await api('/api/publish/youtube', {
@@ -1699,6 +1751,178 @@
         toast(`Đã tải lên YouTube: ${res.videoUrl}`);
       } catch (e) { toast(e.message, true); }
     };
+
+    // Combo Folder Scanner & Cross-platform Scheduler
+    if ($('#combo-date') && !$('#combo-date').value) {
+      const d = new Date();
+      $('#combo-date').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getActiveCombo() {
+      const id = ($('#combo-select') && $('#combo-select').value) || '';
+      return state.scannedCombos.find((c) => c.id === id) || state.scannedCombos[0] || null;
+    }
+
+    function resolveComboClientCaption(item, format, target) {
+      const mode = ($('#combo-caption-mode') && $('#combo-caption-mode').value) || 'scanned';
+      const manTitle = ($('#combo-manual-title') && $('#combo-manual-title').value || '').trim();
+      const manDesc = ($('#combo-manual-desc') && $('#combo-manual-desc').value || '').trim();
+      const title = mode === 'manual' ? (manTitle || item.title) : item.title;
+      const desc = mode === 'manual' ? manDesc : (item.description || '');
+      if (target === 'youtube' && format === '16:9') {
+        return { title, description: desc || title };
+      }
+      return { title, description: '' };
+    }
+
+    function renderComboPreview() {
+      const box = $('#combo-preview-list');
+      if (!box) return;
+      const combo = getActiveCombo();
+      if (!combo) {
+        box.innerHTML = '<div class="stat-sub" style="padding:12px;">Chưa có video nào trong bộ Combo này.</div>';
+        return;
+      }
+      const rows = [
+        ...(combo.videos16x9 || []).map((v, i) => ({ ...v, format: '16:9', idx: i })),
+        ...(combo.videos9x16 || []).map((v, i) => ({ ...v, format: '9:16', idx: i }))
+      ];
+      box.innerHTML = rows.map((v, rowIdx) => `
+        <div class="combo-video-card">
+          <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+            <strong style="font-size:12.5px;">[${v.format}] ${escapeHtml(v.fileName)}</strong>
+            <span class="badge badge-cyan">${v.txtName ? escapeHtml(v.txtName) : 'Chưa thấy .txt'}</span>
+          </div>
+          <div class="stat-sub" style="margin-bottom:4px;"><strong>Title:</strong> ${escapeHtml(v.title)}</div>
+          ${v.format === '16:9' && v.description ? `<div class="stat-sub" style="margin-bottom:6px;"><strong>Desc (cho YT 16:9):</strong> ${escapeHtml(v.description.slice(0, 90))}${v.description.length > 90 ? '...' : ''}</div>` : ''}
+          <div class="row-gap">
+            <button type="button" class="btn btn-sm btn-emerald" data-combo-send="youtube" data-combo-idx="${rowIdx}">→ YouTube</button>
+            ${v.format === '9:16' ? `<button type="button" class="btn btn-sm btn-cyan" data-combo-send="tiktok" data-combo-idx="${rowIdx}">→ TikTok</button>` : ''}
+            <button type="button" class="btn btn-sm" data-combo-send="meta" data-combo-idx="${rowIdx}">→ Fanpage</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    if ($('#btn-pick-combo-folder')) {
+      $('#btn-pick-combo-folder').onclick = async () => {
+        const folder = await pickLocalFolder({ title: 'Chọn thư mục chứa video Combo & file .txt' });
+        if (folder) {
+          $('#combo-folder-path').value = folder;
+          $('#btn-scan-combo').click();
+        }
+      };
+    }
+
+    if ($('#btn-scan-combo')) {
+      $('#btn-scan-combo').onclick = async () => {
+        try {
+          const folderPath = ($('#combo-folder-path').value || '').trim();
+          const res = await api('/api/combo/scan', {
+            method: 'POST',
+            body: JSON.stringify({ folderPath })
+          });
+          state.scannedCombos = res.combos || [];
+          const sel = $('#combo-select');
+          if (state.scannedCombos.length === 0) {
+            sel.innerHTML = '<option value="">-- Không tìm thấy video (.mp4/.mov) trong thư mục này --</option>';
+          } else {
+            sel.innerHTML = state.scannedCombos.map((c) => `
+              <option value="${escapeHtml(c.id)}">${escapeHtml(c.folderName)} (${c.videos16x9.length} ngang 16:9 • ${c.videos9x16.length} dọc 9:16)</option>
+            `).join('');
+            if (state.scannedCombos[0].isoDate && $('#combo-date')) {
+              $('#combo-date').value = state.scannedCombos[0].isoDate;
+            }
+          }
+          renderComboPreview();
+          toast(`Đã quét xong: ${state.scannedCombos.length} bộ Combo!`);
+        } catch (e) { toast(e.message, true); }
+      };
+    }
+
+    if ($('#combo-select')) {
+      $('#combo-select').onchange = () => {
+        const c = getActiveCombo();
+        if (c && c.isoDate && $('#combo-date')) $('#combo-date').value = c.isoDate;
+        renderComboPreview();
+      };
+    }
+
+    if ($('#combo-caption-mode')) {
+      $('#combo-caption-mode').onchange = () => {
+        const isManual = $('#combo-caption-mode').value === 'manual';
+        $('#combo-manual-box').classList.toggle('hidden', !isManual);
+      };
+    }
+
+    if ($('#combo-preview-list')) {
+      $('#combo-preview-list').onclick = (e) => {
+        const btn = e.target.closest('[data-combo-send]');
+        if (!btn) return;
+        const combo = getActiveCombo();
+        if (!combo) return;
+        const rows = [
+          ...(combo.videos16x9 || []).map((v) => ({ ...v, format: '16:9' })),
+          ...(combo.videos9x16 || []).map((v) => ({ ...v, format: '9:16' }))
+        ];
+        const item = rows[Number(btn.dataset.comboIdx)];
+        if (!item) return;
+        const target = btn.dataset.comboSend;
+        const cap = resolveComboClientCaption(item, item.format, target);
+        if (target === 'youtube') {
+          $('#pub-yt-video').value = item.videoPath;
+          $('#pub-yt-title').value = String(cap.title || '').slice(0, 100);
+          $('#pub-yt-desc').value = cap.description || '';
+          switchPublishSubtab('youtube');
+          toast(`Đã nạp video ${item.format} sang tab YouTube!`);
+        } else if (target === 'tiktok') {
+          $('#pub-tt-video').value = item.videoPath;
+          $('#pub-tt-caption').value = cap.title || '';
+          switchPublishSubtab('tiktok');
+          toast('Đã nạp video 9:16 + Title sang tab TikTok!');
+        } else if (target === 'meta') {
+          $('#meta-post-msg').value = cap.title || '';
+          switchPublishSubtab('meta');
+          toast('Đã nạp Title sang tab Lên Lịch Fanpage!');
+        }
+      };
+    }
+
+    if ($('#btn-schedule-combo')) {
+      $('#btn-schedule-combo').onclick = async () => {
+        const combo = getActiveCombo();
+        if (!combo) {
+          toast('Vui lòng chọn và quét thư mục Combo trước.', true);
+          return;
+        }
+        try {
+          const res = await api('/api/combo/schedule', {
+            method: 'POST',
+            body: JSON.stringify({
+              combo,
+              date: $('#combo-date').value,
+              slots: {
+                longTime: $('#combo-time-long').value || '19:00',
+                short1Time: $('#combo-time-short1').value || '11:30',
+                short2Time: $('#combo-time-short2').value || '18:00'
+              },
+              captionMode: $('#combo-caption-mode').value,
+              manualTitle: $('#combo-manual-title').value,
+              manualDescription: $('#combo-manual-desc').value,
+              platforms: {
+                fanpage: $('#combo-chk-fb').checked,
+                youtube: $('#combo-chk-yt').checked,
+                tiktok: $('#combo-chk-tt').checked
+              },
+              metaPageId: $('#combo-meta-page').value,
+              tiktokAccountIds: getSelectedValues('combo-tt-account')
+            })
+          });
+          toast(res.message);
+          await refreshAll();
+        } catch (e) { toast(e.message, true); }
+      };
+    }
 
     // Schedules actions
     $('#btn-refresh-schedules').onclick = refreshAll;

@@ -46,6 +46,14 @@ ipcMain.handle('dialog:pickFiles', async (event, opts = {}) => {
   return res.canceled ? [] : res.filePaths;
 });
 
+ipcMain.handle('dialog:pickFolder', async (event, opts = {}) => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: opts.title || 'Chọn thư mục',
+    properties: ['openDirectory']
+  });
+  return res.canceled ? '' : (res.filePaths[0] || '');
+});
+
 ipcMain.handle('shell:openExternal', async (event, url) => {
   if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
     await shell.openExternal(url);

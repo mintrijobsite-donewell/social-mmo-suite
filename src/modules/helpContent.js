@@ -153,14 +153,29 @@ const HELP_TOPICS = {
   },
   publish_youtube: {
     title: 'Đăng Video / Shorts lên YouTube (API)',
-    summary: 'Tải video trực tiếp lên kênh YouTube qua YouTube Data API v3.',
+    summary: 'Tải video trực tiếp lên kênh YouTube đang kết nối OAuth qua YouTube Data API v3.',
     prerequisites: ['Đã dán file JSON OAuth và bấm "Kết nối Google" trong Cài đặt & API Keys.'],
     steps: [
-      'Bước 1: Chọn file video từ máy.',
-      'Bước 2: Điền tiêu đề, mô tả, chế độ hiển thị (Công khai / Riêng tư / Không công khai).',
-      'Bước 3: Bấm "Tải lên YouTube".'
+      'Bước 1: Kiểm tra tên Kênh YouTube hiển thị ở khung phía trên (nếu muốn đổi kênh khác, vào Cài đặt kết nối lại tài khoản Google tương ứng).',
+      'Bước 2: Chọn file video, điền tiêu đề, mô tả và chế độ hiển thị.',
+      'Bước 3: Bấm "Tải lên YouTube API".'
     ],
     tips: ['Video dọc dưới 60 giây có gắn #Shorts sẽ tự hiển thị ở mục YouTube Shorts.']
+  },
+  combo_scanner: {
+    title: 'Quét Thư Mục Video Combo & File .txt (16:9 / 9:16)',
+    summary: 'Tự động quét thư mục chứa video (.mp4/.mov) và file .txt đi kèm (TITLE: / DESCRIPTION:), áp dụng đúng chuẩn caption từng nền tảng.',
+    prerequisites: [
+      'Thư mục chứa video (.mp4/.mov) và file .txt cùng tên (hoặc thư mục con 16x9/ và 9x16/).'
+    ],
+    steps: [
+      'Bước 1: Bấm "Chọn thư mục" rồi bấm "Quét thư mục". App sẽ tự ghép từng video với file .txt để lấy Title và Description.',
+      'Bước 2: Chọn chế độ Caption — Dùng caption quét từ .txt (YouTube 16:9 lấy cả Title + Description; Fanpage 16:9, Reels 9:16, TikTok 9:16 và YouTube Shorts 9:16 chỉ lấy Title) hoặc chuyển sang Tự điền caption thủ công.',
+      'Bước 3: Chọn Fanpage, nick TikTok, ngày + khung giờ rồi bấm "Lên lịch cả Combo đa nền tảng" hoặc gửi lẻ từng video.'
+    ],
+    tips: [
+      'Cấu trúc file .txt chuẩn gồm dòng "TITLE: ..." và "DESCRIPTION: ..." (nếu không ghi nhãn, dòng đầu được hiểu là Title, các dòng sau là Description).'
+    ]
   },
   groups_scan: {
     title: 'Quét & Tham Gia Hội Nhóm Facebook',

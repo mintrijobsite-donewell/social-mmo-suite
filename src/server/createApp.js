@@ -21,6 +21,7 @@ const tiktokFarm = require('../modules/tiktokFarm');
 const publisherApi = require('../modules/publisherApi');
 const recruitment = require('../modules/recruitment');
 const contentAi = require('../modules/contentAi');
+const comboScanner = require('../modules/comboScanner');
 const newsRadar = require('../modules/newsRadar');
 const { NEWS_STYLES } = require('../modules/newsStyles');
 const { ScheduleStore } = require('../modules/scheduleStore');
@@ -88,6 +89,10 @@ function createApp(options = {}) {
     meta_story: async (item) => {
       await publisherApi.publishFanpageStory(secretsStore, item.payload, (m) => taskRunner.log(m));
       return { message: 'Đã đăng Story Fanpage qua Meta API' };
+    },
+    meta_video: async (item) => {
+      const res = await publisherApi.publishFanpageVideo(secretsStore, item.payload, (m) => taskRunner.log(m));
+      return { message: `Đã đăng video Fanpage (${res.videoId || 'OK'})` };
     },
     fb_group: async (item) => {
       const accounts = resolveSelectedAccounts(sessionVault, 'facebook', {
@@ -462,6 +467,15 @@ function createApp(options = {}) {
 
   app.delete('/api/settings/youtube', (req, res) => {
     res.json({ success: true, secrets: secretsStore.clearYoutube() });
+  });
+
+  app.post('/api/settings/youtube/test', async (req, res) => {
+    try {
+      const infoRes = await publisherApi.fetchYoutubeChannelInfo(secretsStore);
+      res.json({ success: infoRes.ok, ...infoRes, secrets: secretsStore.getPublicSummary() });
+    } catch (err) {
+      res.status(400).json({ success: false, ok: false, message: err.message });
+    }
   });
 
   app.delete('/api/settings/sheets', (req, res) => {
@@ -1000,6 +1014,51 @@ function createApp(options = {}) {
       res.json({ success: true, ...result });
     } catch (err) {
       res.status(400).json({ success: false, message: err.message });
+    }
+  });
+
+  // --- COMBO FOLDER SCANNER & SCHEDULER ---
+  app.post('/api/combo/scan', (req, res) => {
+    try {
+      const { folderPath = '' } = req.body || {};
+      const combos = comboScanner.scanComboFolder(folderPath);
+      taskRunner.log(`[Quét Thư Mục] Tìm thấy ${combos.length} bộ combo trong "${folderPath}".`);
+      res.json({ success: true, folderPath, combos });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
+  });
+
+  app.post('/api/combo/schedule', (req, res) => {
+    try {
+      const payload = req.body || {};
+      const tasks = comboScanner.buildComboScheduleItems(payload.combo, {
+        date: payload.date,
+        slots: payload.slots,
+        captionMode: payload.captionMode,
+        manualTitle: payload.manualTitle,
+        manualDescription: payload.manualDescription,
+        platforms: payload.platforms,
+        metaPageId: payload.metaPageId,
+        tiktokAccountIds: payload.tiktokAccountIds
+      });
+      if (tasks.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Không tạo được lịch nào (hãy kiểm tra lại nền tảng/tài khoản TikTok/Fanpage đã chọn).'
+        });
+      }
+      const created = tasks.map((t) => scheduleStore.create(t));
+      taskRunner.log(`[Lên Lịch Combo] Đã tạo ${created.length} lịch đăng cho ngày ${payload.date || ''}.`);
+      return res.json({
+        success: true,
+        scheduledCount: created.length,
+        items: created,
+        schedules: scheduleStore.list(),
+        message: `Đã lên lịch ${created.length} tác vụ (YouTube / Fanpage / TikTok)!`
+      });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message });
     }
   });
 

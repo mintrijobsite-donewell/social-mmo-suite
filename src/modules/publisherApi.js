@@ -6,6 +6,7 @@ const path = require('path');
 
 const GRAPH_VERSION = 'v21.0';
 const GRAPH_BASE = 'https://graph.facebook.com';
+const GRAPH_VIDEO_BASE = 'https://graph-video.facebook.com';
 
 function requestJson(targetUrl, { method = 'GET', headers = {}, body = null } = {}) {
   return new Promise((resolve, reject) => {
@@ -204,6 +205,48 @@ async function publishFanpageStory(secretsStore, { pageId = '', mediaPath }, log
   return { success: true, data: storyResp.data };
 }
 
+async function publishFanpageVideo(secretsStore, { pageId = '', videoPath, title = '', description = '', scheduledAt = null, isReel = false }, log = console.log) {
+  const page = typeof secretsStore.getMetaPage === 'function' ? secretsStore.getMetaPage(pageId) : null;
+  const fallback = secretsStore.getRawSecrets();
+  const metaPageId = (page && page.pageId) || (!pageId && fallback.metaPageId) || '';
+  const metaAccessToken = (page && page.accessToken) || (!pageId && fallback.metaAccessToken) || '';
+  const metaPageName = (page && page.pageName) || (!pageId && fallback.metaPageName) || '';
+  if (!metaPageId || !metaAccessToken) {
+    throw new Error(pageId ? `Không tìm thấy cấu hình Fanpage ID: ${pageId}` : 'Chưa cấu hình Meta Page ID & Access Token trong Cài đặt API.');
+  }
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    throw new Error(`Không tìm thấy file video Fanpage: ${videoPath}`);
+  }
+
+  const schedUnix = toMetaScheduleUnix(scheduledAt);
+  log(`[Meta API] Đang tải video ${isReel ? 'Reels' : '16:9'} lên Fanpage "${metaPageName || metaPageId}"...`);
+  const buf = fs.readFileSync(videoPath);
+  const fields = {
+    access_token: metaAccessToken,
+    title: String(title || '').slice(0, 255),
+    description: String(description || title || '')
+  };
+  if (schedUnix) {
+    fields.published = 'false';
+    fields.scheduled_publish_time = String(schedUnix);
+  }
+  const { boundary, body } = buildMultipart(
+    fields,
+    { name: 'source', filename: path.basename(videoPath), contentType: mimeFromExt(videoPath), buffer: buf }
+  );
+  const resp = await requestJson(`${GRAPH_VIDEO_BASE}/${GRAPH_VERSION}/${encodeURIComponent(metaPageId)}/videos`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}`, 'Content-Length': body.length },
+    body
+  });
+  if (resp.status < 200 || resp.status >= 300 || !resp.data.id) {
+    const msg = (resp.data && resp.data.error && resp.data.error.message) || `HTTP ${resp.status}`;
+    throw new Error(`Đăng video Fanpage Meta API lỗi: ${msg}`);
+  }
+  log(`[Meta API] Đã tải video Fanpage thành công! ID: ${resp.data.id}`);
+  return { success: true, videoId: resp.data.id, scheduledUnix: schedUnix };
+}
+
 function getYoutubeAuthUrl(secretsStore, redirectUri) {
   const { youtubeClient } = secretsStore.getRawSecrets();
   if (!youtubeClient || !youtubeClient.client_id) {
@@ -243,7 +286,37 @@ async function exchangeYoutubeCode(secretsStore, code, redirectUri) {
     refresh_token: resp.data.refresh_token || '',
     expiry_date: Date.now() + (Number(resp.data.expires_in) || 3600) * 1000
   });
+  await fetchYoutubeChannelInfo(secretsStore).catch(() => {});
   return { success: true };
+}
+
+async function fetchYoutubeChannelInfo(secretsStore) {
+  const accessToken = await getValidYoutubeToken(secretsStore);
+  const resp = await requestJson('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  if (resp.status < 200 || resp.status >= 300) {
+    const msg = (resp.data && resp.data.error && resp.data.error.message) || `HTTP ${resp.status}`;
+    return { ok: false, channelTitle: '', channelId: '', message: `Không đọc được kênh YouTube: ${msg}` };
+  }
+  const item = resp.data && Array.isArray(resp.data.items) && resp.data.items[0];
+  const channelId = (item && item.id) || '';
+  const channelTitle = (item && item.snippet && item.snippet.title) || '';
+  const curTokens = secretsStore.getRawSecrets().youtubeTokens || {};
+  secretsStore.saveYoutubeTokens({
+    ...curTokens,
+    channelId,
+    channelTitle
+  });
+  return {
+    ok: true,
+    channelId,
+    channelTitle,
+    message: channelTitle
+      ? `Kênh YouTube đang kết nối: ${channelTitle}`
+      : 'Đã kết nối Google OAuth nhưng tài khoản chưa tạo kênh YouTube.'
+  };
 }
 
 async function getValidYoutubeToken(secretsStore) {
@@ -355,7 +428,9 @@ async function uploadYoutubeVideo(secretsStore, { filePath, title, description =
 module.exports = {
   publishFanpagePost,
   publishFanpageStory,
+  publishFanpageVideo,
   getYoutubeAuthUrl,
   exchangeYoutubeCode,
+  fetchYoutubeChannelInfo,
   uploadYoutubeVideo
 };

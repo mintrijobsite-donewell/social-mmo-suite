@@ -282,11 +282,11 @@
             <div class="card kpi-card">
               <span class="kpi-snow-mark">❄</span>
               <div class="card-header">
-                <span class="kpi-head"><span class="kpi-icon">🛡️</span><span class="card-title">Dung lượng Session</span></span>
+                <span class="kpi-head"><span class="kpi-icon">🛡️</span><span class="card-title">Trạng thái Phiên</span></span>
                 <button class="help-btn" data-help="session_vault">?</button>
               </div>
-              <div class="stat-value" id="dash-vault-kb">0 KB</div>
-              <div class="stat-sub">Nhẹ hơn 99% so với Chrome Profile</div>
+              <div class="stat-value" id="dash-vault-ready">0 / 0</div>
+              <div class="stat-sub">Phiên đã mã hóa an toàn (DPAPI)</div>
             </div>
             <div class="card kpi-card">
               <span class="kpi-snow-mark">❄</span>
@@ -481,6 +481,7 @@
         <section id="tab-publish" class="tab-panel hidden">
           <div class="subtabs">
             <button class="subtab active" data-pub-tab="meta">📘 Lên Lịch Fanpage</button>
+            <button class="subtab" data-pub-tab="combo">📦 Quét Thư Mục Combo</button>
             <button class="subtab" data-pub-tab="groups">👥 Hội Nhóm FB</button>
             <button class="subtab" data-pub-tab="profile">🧑 Tường Cá Nhân FB</button>
             <button class="subtab" data-pub-tab="story">📸 Story Cá Nhân FB</button>
@@ -564,6 +565,117 @@
                 <div class="row-gap" style="margin-top:12px;">
                   <button id="btn-pub-meta-now" class="btn btn-primary">🚀 Đăng ngay bây giờ</button>
                   <button id="btn-pub-meta-schedule" class="btn btn-emerald">🗓 Rải lịch theo khung giờ</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab 1.5: Quét Thư Mục Combo (Video 16:9 & 9:16 + .txt) -->
+          <div id="pub-combo" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">📦 Quét Thư Mục Video Combo (16:9 • 9:16 • File .txt Title/Description)</span>
+              <button class="help-btn" data-help="combo_scanner">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label>Thư mục chứa video (.mp4/.mov) và file .txt (có thư mục con 16x9 / 9x16 hoặc file rời):</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <input id="combo-folder-path" type="text" class="input" placeholder="Chọn hoặc dán đường dẫn thư mục..." style="flex:1;" />
+                    <button type="button" class="btn btn-sm" id="btn-pick-combo-folder">📂 Chọn thư mục</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-scan-combo">🔍 Quét thư mục</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Bộ Combo đã quét:</label>
+                  <select id="combo-select" class="select">
+                    <option value="">-- Chưa quét thư mục nào --</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Chế độ Caption theo khung hình:</label>
+                  <select id="combo-caption-mode" class="select">
+                    <option value="scanned">📄 Dùng caption quét từ .txt (YT 16:9: Title+Mô tả • Fanpage/Reels/TikTok/Shorts: chỉ Title)</option>
+                    <option value="manual">✍️ Tự điền caption thủ công</option>
+                  </select>
+                </div>
+                <div id="combo-manual-box" class="hidden">
+                  <div class="field">
+                    <label>Tiêu đề / Caption dùng chung (hoặc dùng cho Fanpage/Reels/TikTok/Shorts):</label>
+                    <input id="combo-manual-title" type="text" class="input" placeholder="Nhập Title thủ công..." />
+                  </div>
+                  <div class="field">
+                    <label>Mô tả chi tiết thêm (chỉ chèn vào YouTube 16:9):</label>
+                    <textarea id="combo-manual-desc" class="textarea" rows="3" placeholder="Nhập Description thủ công cho YouTube 16:9..."></textarea>
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>Danh sách video & .txt nhận diện được:</label>
+                  <div id="combo-preview-list" class="combo-preview-list">
+                    <div class="stat-sub" style="padding:12px;">Chọn thư mục rồi bấm "Quét thư mục" để xem các file video + .txt.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="slot-box" style="margin-bottom:12px;">
+                  <strong style="font-size:13px;display:block;margin-bottom:8px;">🎯 Chọn tài khoản / kênh nhận lịch Combo</strong>
+                  <div class="field">
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                      <input id="combo-chk-fb" type="checkbox" checked />
+                      <span>Fanpage (16:9 + Reels 9:16 • chỉ lấy Title)</span>
+                    </label>
+                    <select id="combo-meta-page" class="select"></select>
+                  </div>
+                  <div class="field">
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                      <input id="combo-chk-yt" type="checkbox" checked />
+                      <span>YouTube (16:9: Title + Mô tả • Shorts 9:16: chỉ Title)</span>
+                    </label>
+                    <div id="combo-yt-status" class="stat-sub">Đang kiểm tra kênh YouTube...</div>
+                  </div>
+                  <div class="field" style="margin-bottom:0;">
+                    <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:0;">
+                        <input id="combo-chk-tt" type="checkbox" checked />
+                        <span>TikTok (9:16 • chỉ lấy Title)</span>
+                      </label>
+                      <span class="badge badge-cyan" id="combo-tt-selected-count">Đã chọn: 0 nick</span>
+                    </div>
+                    <select id="combo-tt-account" class="select" multiple size="4"></select>
+                    <div class="select-tools">
+                      <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="combo-tt-account" data-sel-plat="tiktok" data-sel-mode="live">Chọn tất cả LIVE</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="combo-tt-account" data-sel-plat="tiktok" data-sel-mode="none">Bỏ chọn</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="slot-box">
+                  <strong style="font-size:13px;display:block;margin-bottom:8px;">⏰ Lịch hẹn cho Combo</strong>
+                  <div class="grid-2" style="margin-bottom:8px;">
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Ngày chạy:</label>
+                      <input id="combo-date" type="date" class="input" />
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Giờ video dài 16:9:</label>
+                      <input id="combo-time-long" type="time" class="input" value="19:00" />
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Giờ video dọc 9:16 #1:</label>
+                      <input id="combo-time-short1" type="time" class="input" value="11:30" />
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Giờ video dọc 9:16 #2:</label>
+                      <input id="combo-time-short2" type="time" class="input" value="18:00" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="row-gap" style="margin-top:12px;">
+                  <button id="btn-schedule-combo" class="btn btn-emerald">🗓 Lên Lịch Cả Combo Đa Nền Tảng</button>
                 </div>
               </div>
             </div>
@@ -760,6 +872,16 @@
             <div class="card-header">
               <span class="card-title">Đăng Video / Shorts lên YouTube qua API</span>
               <button class="help-btn" data-help="publish_youtube">?</button>
+            </div>
+            <div class="yt-account-banner">
+              <div>
+                <div style="font-size:12px;color:var(--text-muted);font-weight:700;">KÊNH YOUTUBE ĐANG KẾT NỐI ĐỂ ĐĂNG:</div>
+                <div id="yt-active-channel" style="font-weight:700;margin-top:2px;">Đang kiểm tra kết nối YouTube...</div>
+              </div>
+              <div class="row-gap">
+                <button type="button" class="btn btn-sm btn-cyan" id="btn-yt-check-channel">🔄 Kiểm tra kênh</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-yt-go-settings">⚙️ Cài đặt / Đổi kênh</button>
+              </div>
             </div>
             <div class="grid-2">
               <div>
