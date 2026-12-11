@@ -86,27 +86,27 @@ const HELP_TOPICS = {
     tips: ['Meta Graph API yêu cầu thời gian hẹn lịch phải cách hiện tại ít nhất 10 phút.']
   },
   publish_groups: {
-    title: 'Đăng Hội Nhóm Facebook (Chạy Ngầm)',
-    summary: 'Sử dụng phiên đăng nhập đã lưu trong Session Vault để đăng bài kèm ảnh vào danh sách hội nhóm Facebook đã quét.',
+    title: 'Đăng Hàng Loạt Nhiều Tài Khoản & Hội Nhóm FB',
+    summary: 'Chọn 1 hoặc nhiều nick Facebook (tối đa 50 nick) để đăng bài hàng loạt vào hội nhóm, tường cá nhân hoặc Story hoàn toàn chạy ngầm.',
     prerequisites: [
       'Ít nhất 1 nick Facebook đã LIVE.',
       'Danh sách nhóm đã quét hoặc nhập URL nhóm vào tab Nhóm Facebook.'
     ],
     steps: [
-      'Bước 1: Chọn nick Facebook sẽ đứng ra đăng bài.',
-      'Bước 2: Tích chọn các hội nhóm mục tiêu và nhập nội dung + chọn ảnh.',
-      'Bước 3: Đặt giãn cách giữa các nhóm (khuyên từ 15 - 30 giây) rồi bấm "Đăng bài vào nhóm".'
+      'Bước 1: Giữ Ctrl để chọn nhiều nick FB, hoặc bấm nhanh nút "Chọn tất cả LIVE".',
+      'Bước 2: Chọn kênh (Hội nhóm / Tường cá nhân / Story), nhập nội dung + chọn ảnh.',
+      'Bước 3: Nếu đăng nhiều nick vào nhiều nhóm, bật "Chia đều hội nhóm" để mỗi nick đăng một phần tránh spam, đặt giãn cách (15 - 30 giây) rồi bấm "Đăng hàng loạt ngay".'
     ],
-    tips: ['Chia nhỏ số nhóm cho nhiều nick khác nhau để hạn chế bị Facebook giới hạn spam.']
+    tips: ['Bật chế độ Chia đều hội nhóm giúp nhiều nick cùng phối hợp phủ nhóm nhanh mà vẫn an toàn.']
   },
   publish_tiktok: {
-    title: 'Đăng Video TikTok (Cách Truyền Thống Chạy Ngầm)',
-    summary: 'Tự động đăng video MP4/MOV kèm mô tả và hashtag lên TikTok Studio hoàn toàn chạy ngầm bằng session của nick TikTok.',
-    prerequisites: ['Nick TikTok đã đăng nhập (LIVE).', 'File video (.mp4 / .mov) trên máy.'],
+    title: 'Đăng Video TikTok Hàng Loạt (Chạy Ngầm)',
+    summary: 'Tự động đăng video MP4/MOV kèm mô tả và hashtag lên một hoặc nhiều nick TikTok cùng đợt hoàn toàn chạy ngầm qua TikTok Studio.',
+    prerequisites: ['Một hoặc nhiều nick TikTok đã đăng nhập (LIVE).', 'File video (.mp4 / .mov) trên máy.'],
     steps: [
-      'Bước 1: Chọn nick TikTok muốn đăng.',
+      'Bước 1: Chọn 1 hoặc bấm "Chọn tất cả LIVE" để chọn nhiều nick TikTok muốn đăng.',
       'Bước 2: Bấm "Chọn file video" trên máy, nhập mô tả và #hashtag.',
-      'Bước 3: Bấm "Đăng ngay" hoặc "Thêm vào Lịch Đăng" để app tự chạy đúng giờ.'
+      'Bước 3: Bấm "Đăng TikTok hàng loạt" hoặc "Hẹn giờ đăng TikTok" để phần mềm lần lượt xử lý từng nick.'
     ],
     tips: ['Nếu muốn quan sát quá trình đăng lần đầu, có thể tắt tạm "Chạy ngầm" trong Cài đặt.']
   },
@@ -131,6 +131,23 @@ const HELP_TOPICS = {
       'Bước 3: Chọn nhóm mới tìm được và bấm "Tham gia nhóm đã chọn".'
     ],
     tips: ['Mỗi nick chỉ nên xin vào 5-10 nhóm mỗi ngày để giữ độ an toàn.']
+  },
+  news_radar: {
+    title: 'Trạm Săn Tin Nóng (News Radar)',
+    summary: 'Quét tin tức mới nhất từ báo lớn Việt Nam (VnExpress, Dân Trí, Tuổi Trẻ, Người Lao Động) & Google News, tự tải ảnh nét và biên tập lại theo 11 phong cách bằng Gemini AI.',
+    prerequisites: [
+      'Kết nối Internet để quét RSS tin tức mới nhất.',
+      'Nên cấu hình ít nhất 1 Gemini API Key trong Cài đặt (nếu chưa có key, app vẫn tự tóm tắt theo mẫu chuẩn).'
+    ],
+    steps: [
+      'Bước 1: Chọn Chủ đề tin (Thời sự, Cảnh báo lừa đảo, Đời sống, Lao động, Công nghệ, Esports...) hoặc nhập từ khóa rồi bấm "Quét tin nóng".',
+      'Bước 2: Chọn Phong cách viết ở cột phải rồi bấm "Biên tập bài này" ở tin bạn thích — hệ thống sẽ đọc bài gốc, tải ảnh HD và viết lại.',
+      'Bước 3: Kiểm tra nội dung & ảnh xem trước, sau đó bấm "Gửi sang Fanpage" hoặc "Gửi sang Đăng Hàng Loạt FB".'
+    ],
+    tips: [
+      'Hệ thống luôn giữ lại nguồn báo ở cuối bài để tăng độ tin cậy khi đăng Fanpage hoặc Hội nhóm.',
+      'Có thể chỉnh sửa lại vài câu mở đầu trước khi bấm đăng để bài mang dấu ấn riêng của trang bạn.'
+    ]
   },
   ai_topics: {
     title: 'Chiến dịch / Nội dung gốc',

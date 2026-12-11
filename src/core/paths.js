@@ -14,7 +14,7 @@ function getDataDir(customDir) {
 
 function ensureDataDirs(dataDir) {
   const root = getDataDir(dataDir);
-  const subdirs = ['vault', 'sessions', 'schedules', 'logs', 'temp-profiles', 'combos'];
+  const subdirs = ['vault', 'sessions', 'schedules', 'logs', 'temp-profiles', 'combos', 'news-images'];
   if (!fs.existsSync(root)) fs.mkdirSync(root, { recursive: true });
   const map = { root };
   for (const sub of subdirs) {

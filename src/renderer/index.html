@@ -203,6 +203,7 @@
           <button class="nav-item" data-tab="farm">🌱 Nuôi Nick Tự Động</button>
           <button class="nav-item" data-tab="publish">🚀 Đăng Bài & Lên Lịch</button>
           <button class="nav-item" data-tab="groups">💬 Nhóm Facebook</button>
+          <button class="nav-item" data-tab="news">📰 Tin Tức Nóng</button>
           <button class="nav-item" data-tab="ai">✨ Nội Dung AI & Chiến Dịch</button>
           <button class="nav-item" data-tab="settings">🔑 Cài Đặt & API Keys</button>
         </nav>
@@ -472,8 +473,16 @@
             <div class="grid-2">
               <div>
                 <div class="field">
-                  <label>Chọn nick Facebook thực hiện:</label>
-                  <select id="pub-fb-account" class="select"></select>
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin-bottom:0;">Chọn 1 hoặc nhiều nick Facebook (giữ Ctrl):</label>
+                    <span class="badge badge-cyan" id="pub-fb-selected-count">Đã chọn: 0 nick</span>
+                  </div>
+                  <select id="pub-fb-account" class="select" multiple size="5"></select>
+                  <div class="select-tools">
+                    <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="pub-fb-account" data-sel-plat="facebook" data-sel-mode="live">Chọn tất cả LIVE</button>
+                    <button type="button" class="btn btn-sm" data-sel-acc="pub-fb-account" data-sel-plat="facebook" data-sel-mode="all">Chọn tất cả</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="pub-fb-account" data-sel-plat="facebook" data-sel-mode="none">Bỏ chọn</button>
+                  </div>
                 </div>
                 <div class="field">
                   <label>Kênh đăng:</label>
@@ -497,11 +506,21 @@
                   <textarea id="pub-fb-imgs" class="textarea" rows="2" placeholder="Đường dẫn ảnh..."></textarea>
                 </div>
                 <div class="field">
-                  <label>Danh sách URL nhóm mục tiêu (nếu chọn Đăng Hội Nhóm):</label>
+                  <label>Danh sách URL nhóm mục tiêu (giữ Ctrl chọn nhiều nếu đăng Hội Nhóm):</label>
                   <select id="pub-fb-groups-select" class="select" multiple size="4"></select>
                 </div>
+                <div class="grid-2" style="margin-bottom:10px;align-items:center;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:var(--text-main);">
+                    <input id="pub-fb-split-groups" type="checkbox" checked />
+                    <span>Chia đều nhóm cho các nick (chống spam)</span>
+                  </label>
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Giãn cách giữa các nhóm (giây):</label>
+                    <input id="pub-fb-delay" type="number" class="input" value="15" min="5" max="120" />
+                  </div>
+                </div>
                 <div class="row-gap">
-                  <button id="btn-pub-fb-now" class="btn btn-primary">▶ Chạy đăng ngầm ngay</button>
+                  <button id="btn-pub-fb-now" class="btn btn-primary">🚀 Đăng hàng loạt ngay</button>
                   <button id="btn-sched-fb" class="btn btn-ghost">🗓 Thêm vào lịch đăng</button>
                 </div>
               </div>
@@ -517,8 +536,16 @@
             <div class="grid-2">
               <div>
                 <div class="field">
-                  <label>Chọn nick TikTok đăng video:</label>
-                  <select id="pub-tt-account" class="select"></select>
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin-bottom:0;">Chọn 1 hoặc nhiều nick TikTok (giữ Ctrl):</label>
+                    <span class="badge badge-cyan" id="pub-tt-selected-count">Đã chọn: 0 nick</span>
+                  </div>
+                  <select id="pub-tt-account" class="select" multiple size="5"></select>
+                  <div class="select-tools">
+                    <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="pub-tt-account" data-sel-plat="tiktok" data-sel-mode="live">Chọn tất cả LIVE</button>
+                    <button type="button" class="btn btn-sm" data-sel-acc="pub-tt-account" data-sel-plat="tiktok" data-sel-mode="all">Chọn tất cả</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="pub-tt-account" data-sel-plat="tiktok" data-sel-mode="none">Bỏ chọn</button>
+                  </div>
                 </div>
                 <div class="field">
                   <label>File Video (.mp4 / .mov):</label>
@@ -538,8 +565,8 @@
                   <input id="pub-tt-sched" type="datetime-local" class="input" />
                 </div>
                 <div class="row-gap">
-                  <button id="btn-pub-tt-now" class="btn btn-cyan">🎬 Đăng TikTok ngay</button>
-                  <button id="btn-sched-tt" class="btn btn-ghost">🗓 Hẹn giờ đăng TikTok</button>
+                  <button id="btn-pub-tt-now" class="btn btn-cyan">🎬 Đăng TikTok hàng loạt</button>
+                  <button id="btn-sched-tt" class="btn btn-ghost">🗓 Hẹn giờ đăng hàng loạt</button>
                 </div>
               </div>
             </div>
@@ -657,6 +684,62 @@
                 </thead>
                 <tbody id="groups-tbody"></tbody>
               </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5.5: NEWS RADAR -->
+        <section id="tab-news" class="tab-panel hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">📡 Trạm Săn Tin Nóng (News Radar)</span>
+                <button class="help-btn" data-help="news_radar">?</button>
+              </div>
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div class="field" style="margin-bottom:0;">
+                  <label>Chủ đề tin tức:</label>
+                  <select id="news-category" class="select"></select>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>Từ khóa lọc (tùy chọn):</label>
+                  <input id="news-keyword" type="text" class="input" placeholder="vd: việc làm, AI, công nghệ..." />
+                </div>
+              </div>
+              <div class="row-gap" style="justify-content:space-between;margin-bottom:10px;">
+                <button id="btn-scan-news" class="btn btn-primary btn-sm">🔍 Quét tin mới nhất</button>
+                <span id="news-count-lbl" class="stat-sub">Chưa quét tin</span>
+              </div>
+              <div id="news-list" class="news-list">
+                <div class="stat-sub" style="padding:18px;text-align:center;">Bấm "Quét tin mới nhất" để lấy tin từ VnExpress, Dân Trí, Tuổi Trẻ, Người Lao Động & Google News.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">✍️ Biên Tập Tin Nóng & Chuyển Đi Đăng</span>
+                <span id="news-gen-badge" class="badge badge-slate">Sẵn sàng</span>
+              </div>
+              <div class="field">
+                <label>Phong cách biên tập AI:</label>
+                <select id="news-style" class="select"></select>
+              </div>
+              <div id="news-preview-box" class="news-preview-box hidden">
+                <img id="news-img-preview" alt="Ảnh minh họa bài báo" />
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:700;font-size:12.5px;">Ảnh HD gốc đã tự tải về máy:</div>
+                  <div id="news-img-path" class="stat-sub selectable" style="word-break:break-all;"></div>
+                </div>
+              </div>
+              <div class="field">
+                <label>Nội dung bài viết (đã kèm nguồn, có thể sửa thêm):</label>
+                <textarea id="news-output" class="textarea" rows="10" placeholder="Chọn 1 bài tin bên trái rồi bấm Biên tập..."></textarea>
+              </div>
+              <div class="row-gap">
+                <button id="btn-news-copy" class="btn btn-sm">📋 Copy nội dung</button>
+                <button id="btn-news-send-meta" class="btn btn-sm btn-cyan">→ Gửi sang Fanpage</button>
+                <button id="btn-news-send-groups" class="btn btn-sm btn-emerald">→ Gửi sang Đăng Hàng Loạt FB</button>
+              </div>
             </div>
           </div>
         </section>

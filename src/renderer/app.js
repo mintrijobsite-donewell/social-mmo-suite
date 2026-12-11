@@ -5,6 +5,7 @@
     farm: { title: 'Nuôi Nick', help: 'farm_fb' },
     publish: { title: 'Đăng Bài & Lên Lịch', help: 'publish_meta_api' },
     groups: { title: 'Nhóm Facebook', help: 'groups_scan' },
+    news: { title: 'Tin Tức Nóng', help: 'news_radar' },
     ai: { title: 'Nội Dung AI', help: 'ai_content' },
     settings: { title: 'Cài Đặt & API', help: 'api_gemini' }
   };
@@ -35,6 +36,9 @@
     groups: [],
     topics: [],
     schedules: [],
+    newsItems: [],
+    newsMeta: null,
+    activeNewsResult: null,
     helpTopics: {},
     secretsSummary: null,
     apiToken: '',
@@ -306,6 +310,7 @@
 
   async function onLicenseUnlocked() {
     await checkLicense();
+    await loadNewsMeta().catch(() => {});
     await refreshAll();
     if (!localStorage.getItem('torisu_tour_seen')) {
       showTour(0);
@@ -544,7 +549,60 @@
     }).join('');
   }
 
+  function getSelectedValues(selId) {
+    const el = $(`#${selId}`);
+    if (!el) return [];
+    return Array.from(el.selectedOptions).map((o) => o.value).filter(Boolean);
+  }
+
+  function restoreSelectedValues(selId, values) {
+    const el = $(`#${selId}`);
+    if (!el || !Array.isArray(values) || values.length === 0) return;
+    const set = new Set(values);
+    Array.from(el.options).forEach((o) => {
+      o.selected = set.has(o.value);
+    });
+  }
+
+  function updateSelectedCountBadges() {
+    const fbEl = $('#pub-fb-selected-count');
+    if (fbEl) {
+      const n = getSelectedValues('pub-fb-account').length;
+      fbEl.textContent = `Đã chọn: ${n} nick`;
+    }
+    const ttEl = $('#pub-tt-selected-count');
+    if (ttEl) {
+      const n = getSelectedValues('pub-tt-account').length;
+      ttEl.textContent = `Đã chọn: ${n} nick`;
+    }
+  }
+
+  function selectAccountsByMode(selectId, platform, mode) {
+    const el = $(`#${selectId}`);
+    if (!el) return;
+    const list = state.accounts[platform] || [];
+    const liveIds = new Set(list.filter((a) => a.status === 'LIVE').map((a) => a.id));
+    Array.from(el.options).forEach((opt) => {
+      if (!opt.value) { opt.selected = false; return; }
+      if (mode === 'live') opt.selected = liveIds.has(opt.value);
+      else if (mode === 'all') opt.selected = true;
+      else opt.selected = false;
+    });
+    updateSelectedCountBadges();
+  }
+
+  function switchPublishSubtab(target) {
+    $$('[data-pub-tab]').forEach((b) => b.classList.toggle('active', b.dataset.pubTab === target));
+    $$('.pub-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `pub-${target}`));
+  }
+
   function renderAccountSelectors() {
+    const prevFarmFb = getSelectedValues('farm-fb-select');
+    const prevPubFb = getSelectedValues('pub-fb-account');
+    const prevGrpFb = $('#grp-fb-account') ? $('#grp-fb-account').value : '';
+    const prevFarmTt = getSelectedValues('farm-tt-select');
+    const prevPubTt = getSelectedValues('pub-tt-account');
+
     const fbOpts = state.accounts.facebook.map(
       (a, idx) => `<option value="${a.id}">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(a.displayName || a.identifier)} [${a.status}]</option>`
     ).join('');
@@ -558,9 +616,19 @@
 
     $('#farm-tt-select').innerHTML = ttOpts;
     $('#pub-tt-account').innerHTML = ttOpts || '<option value="">-- Chưa có nick TikTok --</option>';
+
+    restoreSelectedValues('farm-fb-select', prevFarmFb);
+    restoreSelectedValues('pub-fb-account', prevPubFb);
+    if (prevGrpFb && state.accounts.facebook.some((a) => a.id === prevGrpFb)) {
+      $('#grp-fb-account').value = prevGrpFb;
+    }
+    restoreSelectedValues('farm-tt-select', prevFarmTt);
+    restoreSelectedValues('pub-tt-account', prevPubTt);
+    updateSelectedCountBadges();
   }
 
   function renderGroups() {
+    const prevGroups = getSelectedValues('pub-fb-groups-select');
     $('#grp-total-lbl').textContent = String(state.groups.length);
     const tbody = $('#groups-tbody');
     if (state.groups.length === 0) {
@@ -579,6 +647,46 @@
     $('#pub-fb-groups-select').innerHTML = state.groups
       .map((g, idx) => `<option value="${escapeHtml(g.url)}">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(g.name)}</option>`)
       .join('');
+    restoreSelectedValues('pub-fb-groups-select', prevGroups);
+  }
+
+  async function loadNewsMeta() {
+    if (state.newsMeta) return;
+    const res = await api('/api/news/meta');
+    state.newsMeta = res;
+    const catSel = $('#news-category');
+    if (catSel && Array.isArray(res.categories)) {
+      catSel.innerHTML = res.categories.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join('');
+    }
+    const styleSel = $('#news-style');
+    if (styleSel && Array.isArray(res.styles)) {
+      styleSel.innerHTML = res.styles.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`).join('');
+    }
+  }
+
+  function renderNewsList() {
+    const box = $('#news-list');
+    const lbl = $('#news-count-lbl');
+    if (!box) return;
+    if (!state.newsItems || state.newsItems.length === 0) {
+      if (lbl) lbl.textContent = '0 bài tin';
+      box.innerHTML = '<div class="stat-sub" style="padding:18px;text-align:center;">Không tìm thấy bài tin phù hợp. Hãy đổi chủ đề hoặc từ khóa khác.</div>';
+      return;
+    }
+    if (lbl) lbl.textContent = `Tìm thấy ${state.newsItems.length} bài tin`;
+    box.innerHTML = state.newsItems.map((item, idx) => `
+      <div class="news-item">
+        ${item.thumb ? `<img class="news-thumb" src="${escapeHtml(item.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ''}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:3px;">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(item.title)}</div>
+          <div class="stat-sub" style="margin-bottom:6px;">${escapeHtml(item.source)}</div>
+          <div class="row-gap">
+            <button type="button" class="btn btn-sm btn-cyan" data-news-rewrite="${idx}">✨ Biên tập bài này</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-news-open="${escapeHtml(item.link)}">🔗 Báo gốc</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
   }
 
   function renderTopics() {
@@ -1150,14 +1258,15 @@
       } catch (e) { toast(e.message, true); }
     };
 
-    // Publish subtabs
+    // Publish subtabs & multi-select quick actions
     $$('[data-pub-tab]').forEach((btn) => {
-      btn.onclick = () => {
-        const target = btn.dataset.pubTab;
-        $$('[data-pub-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-        $$('.pub-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `pub-${target}`));
-      };
+      btn.onclick = () => switchPublishSubtab(btn.dataset.pubTab);
     });
+    $$('[data-sel-acc]').forEach((btn) => {
+      btn.onclick = () => selectAccountsByMode(btn.dataset.selAcc, btn.dataset.selPlat, btn.dataset.selMode);
+    });
+    $('#pub-fb-account').onchange = updateSelectedCountBadges;
+    $('#pub-tt-account').onchange = updateSelectedCountBadges;
 
     // File pickers
     $('#btn-pick-meta-imgs').onclick = async () => {
@@ -1199,24 +1308,26 @@
       } catch (e) { toast(e.message, true); }
     };
 
-    // FB Groups / Profile / Story
+    // FB Groups / Profile / Story (Multi-account Batch)
     $('#btn-pub-fb-now').onclick = async () => {
       const mode = $('#pub-fb-mode').value;
-      const accountId = $('#pub-fb-account').value;
+      const accountIds = getSelectedValues('pub-fb-account');
       const content = $('#pub-fb-content').value;
       const imagePaths = $('#pub-fb-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      const groupUrls = Array.from($('#pub-fb-groups-select').selectedOptions).map((o) => o.value);
+      const groupUrls = getSelectedValues('pub-fb-groups-select');
+      const splitGroups = Boolean($('#pub-fb-split-groups') && $('#pub-fb-split-groups').checked);
+      const delaySec = Number(($('#pub-fb-delay') && $('#pub-fb-delay').value) || 15);
       try {
         if (mode === 'groups') {
           const res = await api('/api/publish/fb-groups', {
             method: 'POST',
-            body: JSON.stringify({ accountId, groupUrls, content, imagePaths, delaySec: 15 })
+            body: JSON.stringify({ accountIds, groupUrls, content, imagePaths, delaySec, splitGroups })
           });
           toast(res.message);
         } else {
           const res = await api('/api/publish/fb-profile-story', {
             method: 'POST',
-            body: JSON.stringify({ accountId, mode, content, imagePaths })
+            body: JSON.stringify({ accountIds, mode, content, imagePaths })
           });
           toast(res.message);
         }
@@ -1225,19 +1336,25 @@
 
     $('#btn-sched-fb').onclick = async () => {
       const mode = $('#pub-fb-mode').value;
-      const accountId = $('#pub-fb-account').value;
+      const accountIds = getSelectedValues('pub-fb-account');
       const content = $('#pub-fb-content').value;
       const imagePaths = $('#pub-fb-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      const groupUrls = Array.from($('#pub-fb-groups-select').selectedOptions).map((o) => o.value);
+      const groupUrls = getSelectedValues('pub-fb-groups-select');
+      const splitGroups = Boolean($('#pub-fb-split-groups') && $('#pub-fb-split-groups').checked);
+      const delaySec = Number(($('#pub-fb-delay') && $('#pub-fb-delay').value) || 15);
+      if (accountIds.length === 0) {
+        toast('Vui lòng chọn ít nhất 1 nick Facebook.', true);
+        return;
+      }
       try {
         await api('/api/schedules', {
           method: 'POST',
           body: JSON.stringify({
             channel: mode === 'groups' ? 'fb_group' : 'fb_profile_story',
-            title: mode === 'groups' ? `Đăng ${groupUrls.length} nhóm FB` : `Đăng FB ${mode}`,
-            accountId,
+            title: mode === 'groups' ? `Đăng ${groupUrls.length} nhóm (${accountIds.length} nick)` : `Đăng FB ${mode} (${accountIds.length} nick)`,
+            accountId: accountIds[0],
             scheduledAt: new Date(Date.now() + 60000).toISOString(),
-            data: { mode, groupUrls, content, imagePaths }
+            data: { mode, accountIds, groupUrls, content, imagePaths, splitGroups, delaySec }
           })
         });
         toast('Đã thêm vào Lịch Đăng Tổng Hợp!');
@@ -1245,13 +1362,14 @@
       } catch (e) { toast(e.message, true); }
     };
 
-    // TikTok publish & schedule
+    // TikTok publish & schedule (Multi-account Batch)
     $('#btn-pub-tt-now').onclick = async () => {
       try {
+        const accountIds = getSelectedValues('pub-tt-account');
         const res = await api('/api/publish/tiktok', {
           method: 'POST',
           body: JSON.stringify({
-            accountId: $('#pub-tt-account').value,
+            accountIds,
             videoPath: $('#pub-tt-video').value,
             caption: $('#pub-tt-caption').value
           })
@@ -1262,18 +1380,23 @@
 
     $('#btn-sched-tt').onclick = async () => {
       const schedVal = $('#pub-tt-sched').value;
+      const accountIds = getSelectedValues('pub-tt-account');
+      if (accountIds.length === 0) {
+        toast('Vui lòng chọn ít nhất 1 nick TikTok.', true);
+        return;
+      }
       try {
         await api('/api/schedules', {
           method: 'POST',
           body: JSON.stringify({
             channel: 'tiktok_video',
-            title: `TikTok: ${$('#pub-tt-video').value.split(/[\\/]/).pop() || 'Video'}`,
-            accountId: $('#pub-tt-account').value,
+            title: `TikTok (${accountIds.length} nick): ${$('#pub-tt-video').value.split(/[\\/]/).pop() || 'Video'}`,
+            accountId: accountIds[0],
             scheduledAt: schedVal ? new Date(schedVal).toISOString() : new Date(Date.now() + 60000).toISOString(),
-            data: { videoPath: $('#pub-tt-video').value, caption: $('#pub-tt-caption').value }
+            data: { accountIds, videoPath: $('#pub-tt-video').value, caption: $('#pub-tt-caption').value }
           })
         });
-        toast('Đã hẹn giờ đăng video TikTok!');
+        toast('Đã hẹn giờ đăng video TikTok hàng loạt!');
         await refreshAll();
       } catch (e) { toast(e.message, true); }
     };
@@ -1347,6 +1470,100 @@
       if (!del) return;
       await api('/api/groups', { method: 'DELETE', body: JSON.stringify({ url: del.dataset.delGrp }) });
       await refreshAll();
+    };
+
+    // News Radar
+    $('#btn-scan-news').onclick = async () => {
+      const btn = $('#btn-scan-news');
+      const cat = $('#news-category').value || 'hot_society';
+      const kw = $('#news-keyword').value || '';
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang quét...';
+      try {
+        const res = await api(`/api/news/scan?category=${encodeURIComponent(cat)}&keyword=${encodeURIComponent(kw)}&limit=24`);
+        state.newsItems = res.items || [];
+        renderNewsList();
+        toast(`Đã quét được ${state.newsItems.length} tin mới!`);
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Quét tin mới nhất';
+      }
+    };
+
+    $('#news-list').onclick = async (e) => {
+      const openBtn = e.target.closest('[data-news-open]');
+      if (openBtn) {
+        openExternalUrl(openBtn.dataset.newsOpen);
+        return;
+      }
+      const rwBtn = e.target.closest('[data-news-rewrite]');
+      if (!rwBtn) return;
+      const item = state.newsItems[Number(rwBtn.dataset.newsRewrite)];
+      if (!item) return;
+
+      const badge = $('#news-gen-badge');
+      badge.className = 'badge badge-amber';
+      badge.textContent = '⏳ Đang đọc báo & biên tập...';
+      rwBtn.disabled = true;
+      try {
+        const res = await api('/api/news/rewrite', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: item.title,
+            summary: item.summary,
+            link: item.link,
+            thumb: item.thumb,
+            source: item.source,
+            style: $('#news-style').value || 'storytelling'
+          })
+        });
+        state.activeNewsResult = res;
+        $('#news-output').value = res.content || '';
+        badge.className = `badge ${res.generationMode === 'ai' ? 'badge-green' : 'badge-cyan'}`;
+        badge.textContent = res.generationMode === 'ai' ? `Gemini AI • ${res.styleLabel}` : `Tổng hợp • ${res.styleLabel}`;
+
+        const prevBox = $('#news-preview-box');
+        if (res.previewUrl && res.localImagePath) {
+          const tokenQ = state.apiToken ? `?token=${encodeURIComponent(state.apiToken)}` : '';
+          $('#news-img-preview').src = `${res.previewUrl}${tokenQ}`;
+          $('#news-img-path').textContent = res.localImagePath;
+          prevBox.classList.remove('hidden');
+        } else {
+          prevBox.classList.add('hidden');
+        }
+        toast('Đã biên tập xong bài tin nóng!');
+      } catch (err) {
+        badge.className = 'badge badge-red';
+        badge.textContent = 'Lỗi biên tập';
+        toast(err.message, true);
+      } finally {
+        rwBtn.disabled = false;
+      }
+    };
+
+    $('#btn-news-copy').onclick = async () => {
+      await navigator.clipboard.writeText($('#news-output').value || '').catch(() => {});
+      toast('Đã copy bài tin tức!');
+    };
+    $('#btn-news-send-meta').onclick = () => {
+      $('#meta-post-msg').value = $('#news-output').value || '';
+      if (state.activeNewsResult && state.activeNewsResult.localImagePath) {
+        $('#meta-post-imgs').value = state.activeNewsResult.localImagePath;
+      }
+      switchTab('publish');
+      switchPublishSubtab('meta');
+      toast('Đã chuyển bài & ảnh tin tức sang Fanpage API!');
+    };
+    $('#btn-news-send-groups').onclick = () => {
+      $('#pub-fb-content').value = $('#news-output').value || '';
+      if (state.activeNewsResult && state.activeNewsResult.localImagePath) {
+        $('#pub-fb-imgs').value = state.activeNewsResult.localImagePath;
+      }
+      switchTab('publish');
+      switchPublishSubtab('groups');
+      toast('Đã chuyển bài & ảnh sang Đăng Hàng Loạt FB!');
     };
 
     // Topics & AI
@@ -1545,6 +1762,7 @@
       await pollOnceForApproval(true);
       return;
     }
+    await loadNewsMeta().catch(() => {});
     await refreshAll();
     if (!localStorage.getItem('torisu_tour_seen')) {
       showTour(0);

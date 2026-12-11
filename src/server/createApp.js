@@ -13,7 +13,7 @@ const licenseClient = require('../core/licenseClient');
 const { generateDonateQr } = require('../core/vietqr');
 const { SecretsStore } = require('../core/secretsStore');
 const { SessionVault, MAX_ACCOUNTS_PER_PLATFORM } = require('../core/sessionVault');
-const { interactiveLogin } = require('../core/browserEngine');
+const { interactiveLogin, sleep } = require('../core/browserEngine');
 
 const { TaskRunner } = require('../modules/taskRunner');
 const facebookFarm = require('../modules/facebookFarm');
@@ -21,8 +21,28 @@ const tiktokFarm = require('../modules/tiktokFarm');
 const publisherApi = require('../modules/publisherApi');
 const recruitment = require('../modules/recruitment');
 const contentAi = require('../modules/contentAi');
+const newsRadar = require('../modules/newsRadar');
+const { NEWS_STYLES } = require('../modules/newsStyles');
 const { ScheduleStore } = require('../modules/scheduleStore');
 const { HELP_TOPICS } = require('../modules/helpContent');
+
+function resolveSelectedAccounts(sessionVault, platform, { accountIds, accountId } = {}) {
+  const rawIds = Array.isArray(accountIds) && accountIds.length > 0
+    ? accountIds
+    : (accountId ? [accountId] : []);
+  const uniqueIds = Array.from(new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean)));
+  return uniqueIds
+    .map((id) => sessionVault.getRawById(id))
+    .filter((acc) => acc && acc.platform === platform);
+}
+
+function splitGroupsRoundRobin(groupUrls, accountCount) {
+  const buckets = Array.from({ length: accountCount }, () => []);
+  groupUrls.forEach((url, idx) => {
+    buckets[idx % accountCount].push(url);
+  });
+  return buckets;
+}
 
 function safeTokenMatch(expected, actual) {
   const a = Buffer.from(String(expected || ''), 'utf8');
@@ -70,22 +90,43 @@ function createApp(options = {}) {
       return { message: 'Đã đăng Story Fanpage qua Meta API' };
     },
     fb_group: async (item) => {
-      const acc = sessionVault.getRawById(item.accountId);
-      if (!acc) throw new Error('Không tìm thấy nick Facebook cho lịch đăng.');
-      const res = await recruitment.postToGroups(acc, sessionVault, item.payload, (m) => taskRunner.log(m));
-      return { message: `Đã đăng ${res.postedCount} nhóm FB` };
+      const accounts = resolveSelectedAccounts(sessionVault, 'facebook', {
+        accountIds: item.payload && item.payload.accountIds,
+        accountId: item.accountId
+      });
+      if (accounts.length === 0) throw new Error('Không tìm thấy nick Facebook cho lịch đăng.');
+      const urls = Array.isArray(item.payload && item.payload.groupUrls) ? item.payload.groupUrls : [];
+      const split = Boolean(item.payload && item.payload.splitGroups && accounts.length > 1);
+      const buckets = split ? splitGroupsRoundRobin(urls, accounts.length) : accounts.map(() => urls);
+      let totalPosted = 0;
+      for (let i = 0; i < accounts.length; i++) {
+        if (buckets[i].length === 0) continue;
+        const res = await recruitment.postToGroups(accounts[i], sessionVault, { ...item.payload, groupUrls: buckets[i] }, (m) => taskRunner.log(m));
+        totalPosted += res.postedCount || 0;
+      }
+      return { message: `Đã đăng ${totalPosted} lượt nhóm (${accounts.length} nick FB)` };
     },
     fb_profile_story: async (item) => {
-      const acc = sessionVault.getRawById(item.accountId);
-      if (!acc) throw new Error('Không tìm thấy nick Facebook.');
-      await recruitment.postToProfileOrStory(acc, sessionVault, item.payload, (m) => taskRunner.log(m));
-      return { message: 'Đã đăng lên Facebook cá nhân/Story' };
+      const accounts = resolveSelectedAccounts(sessionVault, 'facebook', {
+        accountIds: item.payload && item.payload.accountIds,
+        accountId: item.accountId
+      });
+      if (accounts.length === 0) throw new Error('Không tìm thấy nick Facebook.');
+      for (const acc of accounts) {
+        await recruitment.postToProfileOrStory(acc, sessionVault, item.payload, (m) => taskRunner.log(m));
+      }
+      return { message: `Đã đăng lên Facebook cá nhân/Story (${accounts.length} nick)` };
     },
     tiktok_video: async (item) => {
-      const acc = sessionVault.getRawById(item.accountId);
-      if (!acc) throw new Error('Không tìm thấy nick TikTok cho lịch đăng.');
-      await tiktokFarm.postVideoTraditional(acc, sessionVault, item.payload, (m) => taskRunner.log(m));
-      return { message: 'Đã đăng video TikTok thành công' };
+      const accounts = resolveSelectedAccounts(sessionVault, 'tiktok', {
+        accountIds: item.payload && item.payload.accountIds,
+        accountId: item.accountId
+      });
+      if (accounts.length === 0) throw new Error('Không tìm thấy nick TikTok cho lịch đăng.');
+      for (const acc of accounts) {
+        await tiktokFarm.postVideoTraditional(acc, sessionVault, item.payload, (m) => taskRunner.log(m));
+      }
+      return { message: `Đã đăng video TikTok thành công (${accounts.length} nick)` };
     },
     youtube_video: async (item) => {
       const res = await publisherApi.uploadYoutubeVideo(secretsStore, item.payload, (m) => taskRunner.log(m));
@@ -617,44 +658,161 @@ function createApp(options = {}) {
   });
 
   app.post('/api/publish/fb-groups', (req, res) => {
-    const { accountId, groupUrls, content, imagePaths, delaySec } = req.body || {};
-    const acc = sessionVault.getRawById(accountId);
-    if (!acc || acc.platform !== 'facebook') {
-      return res.status(400).json({ success: false, message: 'Vui lòng chọn nick Facebook hợp lệ.' });
+    const {
+      accountId,
+      accountIds,
+      groupUrls = [],
+      content = '',
+      imagePaths = [],
+      delaySec = 15,
+      accountDelaySec = 8,
+      splitGroups = false
+    } = req.body || {};
+    const accounts = resolveSelectedAccounts(sessionVault, 'facebook', { accountIds, accountId });
+    if (accounts.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 nick Facebook hợp lệ.' });
     }
+    const cleanGroups = (Array.isArray(groupUrls) ? groupUrls : []).map((u) => String(u || '').trim()).filter(Boolean);
+    if (cleanGroups.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 hội nhóm Facebook.' });
+    }
+    if (!String(content || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Nội dung bài viết không được để trống.' });
+    }
+
     const headless = secretsStore.getRawSecrets().settings.headless;
-    res.json({ success: true, message: 'Đang chạy ngầm đăng bài vào hội nhóm Facebook...' });
-    taskRunner.runTask(`post_groups_${acc.id}`, { label: `Đăng nhóm (${acc.identifier})`, accountId: acc.id }, async ({ log, isCancelled }) => {
-      await recruitment.postToGroups(acc, sessionVault, { groupUrls, content, imagePaths, delaySec, headless }, log, isCancelled);
-    }).catch((err) => taskRunner.log(`Lỗi đăng nhóm: ${err.message}`, { accountId: acc.id }));
+    const useSplit = Boolean(splitGroups && accounts.length > 1);
+    const buckets = useSplit ? splitGroupsRoundRobin(cleanGroups, accounts.length) : accounts.map(() => cleanGroups);
+
+    res.json({
+      success: true,
+      accountCount: accounts.length,
+      message: accounts.length > 1
+        ? `Đang đăng hàng loạt ${accounts.length} nick Facebook vào ${cleanGroups.length} nhóm (${useSplit ? 'chia đều nhóm' : 'mỗi nick đăng đủ nhóm'})...`
+        : 'Đang chạy ngầm đăng bài vào hội nhóm Facebook...'
+    });
+
+    taskRunner.runTask(
+      `post_groups_batch_${Date.now()}`,
+      { label: `Đăng ${accounts.length} nick FB (${cleanGroups.length} nhóm)` },
+      async ({ log, isCancelled }) => {
+        let totalPosted = 0;
+        for (let i = 0; i < accounts.length; i++) {
+          if (isCancelled()) break;
+          const acc = accounts[i];
+          const assigned = buckets[i];
+          if (assigned.length === 0) continue;
+          log(`[Đăng hàng loạt FB] Nick ${i + 1}/${accounts.length}: ${acc.identifier} (${assigned.length} nhóm)...`);
+          try {
+            const out = await recruitment.postToGroups(
+              acc,
+              sessionVault,
+              { groupUrls: assigned, content, imagePaths, delaySec, headless },
+              log,
+              isCancelled
+            );
+            totalPosted += out.postedCount || 0;
+          } catch (err) {
+            log(`[Đăng hàng loạt FB] Lỗi nick ${acc.identifier}: ${err.message}`);
+          }
+          if (i < accounts.length - 1 && !isCancelled()) {
+            await sleep(Math.max(2, Number(accountDelaySec) || 8) * 1000);
+          }
+        }
+        log(`[Đăng hàng loạt FB] Hoàn tất toàn bộ (${totalPosted} bài thành công / ${accounts.length} nick).`);
+      }
+    ).catch((err) => taskRunner.log(`Lỗi đăng nhóm: ${err.message}`));
     return undefined;
   });
 
   app.post('/api/publish/fb-profile-story', (req, res) => {
-    const { accountId, mode, content, imagePaths } = req.body || {};
-    const acc = sessionVault.getRawById(accountId);
-    if (!acc || acc.platform !== 'facebook') {
-      return res.status(400).json({ success: false, message: 'Vui lòng chọn nick Facebook hợp lệ.' });
+    const {
+      accountId,
+      accountIds,
+      mode = 'profile',
+      content = '',
+      imagePaths = [],
+      accountDelaySec = 8
+    } = req.body || {};
+    const accounts = resolveSelectedAccounts(sessionVault, 'facebook', { accountIds, accountId });
+    if (accounts.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 nick Facebook hợp lệ.' });
     }
     const headless = secretsStore.getRawSecrets().settings.headless;
-    res.json({ success: true, message: 'Đang đăng lên Facebook cá nhân/Story chạy ngầm...' });
-    taskRunner.runTask(`post_prof_${acc.id}`, { label: `Đăng ${mode} (${acc.identifier})`, accountId: acc.id }, async ({ log }) => {
-      await recruitment.postToProfileOrStory(acc, sessionVault, { mode, content, imagePaths, headless }, log);
-    }).catch((err) => taskRunner.log(`Lỗi đăng Profile/Story: ${err.message}`, { accountId: acc.id }));
+    res.json({
+      success: true,
+      accountCount: accounts.length,
+      message: accounts.length > 1
+        ? `Đang đăng ${mode === 'story' ? 'Story' : 'Tường cá nhân'} hàng loạt cho ${accounts.length} nick FB...`
+        : 'Đang đăng lên Facebook cá nhân/Story chạy ngầm...'
+    });
+    taskRunner.runTask(
+      `post_prof_batch_${Date.now()}`,
+      { label: `Đăng ${mode} (${accounts.length} nick FB)` },
+      async ({ log, isCancelled }) => {
+        for (let i = 0; i < accounts.length; i++) {
+          if (isCancelled()) break;
+          const acc = accounts[i];
+          log(`[Đăng ${mode === 'story' ? 'Story' : 'Tường'} FB] (${i + 1}/${accounts.length}) Nick ${acc.identifier}...`);
+          try {
+            await recruitment.postToProfileOrStory(acc, sessionVault, { mode, content, imagePaths, headless }, log);
+          } catch (err) {
+            log(`[Đăng ${mode} FB] Lỗi nick ${acc.identifier}: ${err.message}`);
+          }
+          if (i < accounts.length - 1 && !isCancelled()) {
+            await sleep(Math.max(2, Number(accountDelaySec) || 8) * 1000);
+          }
+        }
+        log(`[Đăng hàng loạt FB] Đã hoàn tất đăng ${mode === 'story' ? 'Story' : 'Tường cá nhân'} cho ${accounts.length} nick.`);
+      }
+    ).catch((err) => taskRunner.log(`Lỗi đăng Profile/Story: ${err.message}`));
     return undefined;
   });
 
   app.post('/api/publish/tiktok', (req, res) => {
-    const { accountId, videoPath, caption, hashtags } = req.body || {};
-    const acc = sessionVault.getRawById(accountId);
-    if (!acc || acc.platform !== 'tiktok') {
-      return res.status(400).json({ success: false, message: 'Vui lòng chọn nick TikTok hợp lệ.' });
+    const {
+      accountId,
+      accountIds,
+      videoPath = '',
+      caption = '',
+      hashtags = '',
+      accountDelaySec = 10
+    } = req.body || {};
+    const accounts = resolveSelectedAccounts(sessionVault, 'tiktok', { accountIds, accountId });
+    if (accounts.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 nick TikTok hợp lệ.' });
+    }
+    if (!String(videoPath || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn file video để đăng TikTok.' });
     }
     const headless = secretsStore.getRawSecrets().settings.headless;
-    res.json({ success: true, message: 'Đang đăng video TikTok truyền thống (chạy ngầm)...' });
-    taskRunner.runTask(`post_tt_${acc.id}`, { label: `Đăng TikTok @${acc.identifier}`, accountId: acc.id }, async ({ log }) => {
-      await tiktokFarm.postVideoTraditional(acc, sessionVault, { videoPath, caption, hashtags, headless }, log);
-    }).catch((err) => taskRunner.log(`Lỗi đăng TikTok: ${err.message}`, { accountId: acc.id }));
+    res.json({
+      success: true,
+      accountCount: accounts.length,
+      message: accounts.length > 1
+        ? `Đang đăng video TikTok hàng loạt cho ${accounts.length} nick (chạy ngầm)...`
+        : 'Đang đăng video TikTok truyền thống (chạy ngầm)...'
+    });
+    taskRunner.runTask(
+      `post_tt_batch_${Date.now()}`,
+      { label: `Đăng TikTok (${accounts.length} nick)` },
+      async ({ log, isCancelled }) => {
+        for (let i = 0; i < accounts.length; i++) {
+          if (isCancelled()) break;
+          const acc = accounts[i];
+          log(`[Đăng TikTok] (${i + 1}/${accounts.length}) @${acc.identifier}...`);
+          try {
+            await tiktokFarm.postVideoTraditional(acc, sessionVault, { videoPath, caption, hashtags, headless }, log);
+          } catch (err) {
+            log(`[Đăng TikTok] Lỗi @${acc.identifier}: ${err.message}`);
+          }
+          if (i < accounts.length - 1 && !isCancelled()) {
+            await sleep(Math.max(2, Number(accountDelaySec) || 10) * 1000);
+          }
+        }
+        log(`[Đăng TikTok] Hoàn tất hàng loạt ${accounts.length} nick.`);
+      }
+    ).catch((err) => taskRunner.log(`Lỗi đăng TikTok: ${err.message}`));
     return undefined;
   });
 
@@ -740,6 +898,53 @@ function createApp(options = {}) {
     } catch (err) {
       res.status(400).json({ success: false, message: err.message });
     }
+  });
+
+  // --- NEWS RADAR ---
+  app.get('/api/news/meta', (req, res) => {
+    res.json({
+      success: true,
+      categories: newsRadar.NEWS_CATEGORIES,
+      styles: Object.entries(NEWS_STYLES).map(([id, v]) => ({ id, label: v.label }))
+    });
+  });
+
+  app.get('/api/news/scan', async (req, res) => {
+    try {
+      const { category = 'hot_society', keyword = '', limit = 24 } = req.query || {};
+      const items = await newsRadar.scanNews({ category, keyword, limit });
+      taskRunner.log(`[Tin Tức Nóng] Quét được ${items.length} bài tin mới (${category}${keyword ? ` / "${keyword}"` : ''}).`);
+      res.json({ success: true, items });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
+  });
+
+  app.post('/api/news/rewrite', async (req, res) => {
+    try {
+      const result = await newsRadar.rewriteNewsPost(secretsStore, dataDir, req.body || {});
+      taskRunner.log(`[Tin Tức Nóng] Biên tập xong (${result.generationMode === 'ai' ? 'Gemini AI' : 'Mẫu tổng hợp'} • ${result.styleLabel}).`);
+      res.json({
+        success: true,
+        ...result,
+        previewUrl: result.fileName ? `/api/news/image/${encodeURIComponent(result.fileName)}` : ''
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
+  });
+
+  app.get('/api/news/image/:fileName', (req, res) => {
+    const fileName = String(req.params.fileName || '').trim();
+    if (!/^news_[a-zA-Z0-9_]+\.(jpg|jpeg|png|webp)$/.test(fileName)) {
+      return res.status(400).json({ success: false, message: 'Tên ảnh tin tức không hợp lệ.' });
+    }
+    const dirs = ensureDataDirs(dataDir);
+    const imgPath = path.join(dirs['news-images'], fileName);
+    if (!fs.existsSync(imgPath)) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy ảnh tin tức.' });
+    }
+    return res.sendFile(imgPath);
   });
 
   // --- SCHEDULES ---
