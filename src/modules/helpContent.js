@@ -68,36 +68,77 @@ const HELP_TOPICS = {
     summary: 'Tự động xem video Dành cho bạn (For You), thả tim có chọn lọc và tìm kiếm theo từ khóa ngách để làm ấm tài khoản TikTok.',
     prerequisites: ['Nick TikTok ở trạng thái LIVE trong Kho Tài Khoản.'],
     steps: [
-      'Bước 1: Chọn nick TikTok cần nuôi.',
+      'Bước 1: Chọn 1 hoặc nhiều nick TikTok cần nuôi.',
       'Bước 2: Nhập số lượng video muốn xem và từ khóa chủ đề muốn TikTok đề xuất (ví dụ: việc làm, bán hàng...).',
       'Bước 3: Bấm "Chạy nuôi TikTok ngầm".'
     ],
     tips: ['Xem mỗi video 8-16 giây giúp tài khoản giống người dùng thật nhất.']
   },
-  publish_meta_api: {
-    title: 'Đăng Fanpage & Story qua Meta Graph API (Nhẹ & Nhanh)',
-    summary: 'Đăng bài, đăng ảnh, hẹn giờ đăng và đăng Story lên Fanpage trực tiếp qua API chính thức của Meta — không tốn RAM mở trình duyệt.',
-    prerequisites: ['Đã nhập Page ID và Page Access Token trong mục Cài đặt & API Keys.'],
-    steps: [
-      'Bước 1: Chọn chế độ "Bài viết Fanpage" hoặc "Story Ảnh Fanpage".',
-      'Bước 2: Nhập nội dung, chọn ảnh từ máy (nếu có) và chọn ngày giờ hẹn đăng (nếu muốn lên lịch).',
-      'Bước 3: Bấm "Đăng ngay / Lên lịch qua Meta API".'
+  tiktok_seeding: {
+    title: 'Seeding Kênh TikTok Mục Tiêu (Hàng Loạt)',
+    summary: 'Cho dàn nick TikTok đã LIVE tìm kiếm tự nhiên kênh mục tiêu, bấm Follow, xem video, thả tim và bình luận ngẫu nhiên từ danh sách mẫu bạn nhập.',
+    prerequisites: [
+      'Ít nhất 1 nick TikTok đang LIVE trong Kho Tài Khoản.',
+      '@username hoặc link kênh TikTok cần seeding.'
     ],
-    tips: ['Meta Graph API yêu cầu thời gian hẹn lịch phải cách hiện tại ít nhất 10 phút.']
+    steps: [
+      'Bước 1: Chọn 1 hoặc bấm "Chọn tất cả LIVE" để chọn dàn nick TikTok đi seeding.',
+      'Bước 2: Nhập @username (hoặc link https://www.tiktok.com/@...), từ khóa tìm kiếm (nếu muốn tăng độ tự nhiên) và số video tương tác mỗi nick.',
+      'Bước 3: Tích chọn Follow / Thả tim / Bình luận và nhập các câu bình luận (mỗi dòng 1 câu), rồi bấm "Chạy Seeding Kênh TikTok".'
+    ],
+    tips: [
+      'Nên soạn 5–10 câu bình luận tự nhiên khác nhau để mỗi nick chọn ngẫu nhiên, tránh lặp giống hệt nhau.'
+    ]
+  },
+  publish_meta_api: {
+    title: 'Lên Lịch Fanpage & Khung Giờ Vàng (Meta API)',
+    summary: 'Chọn đúng Fanpage cần đăng, đăng ngay hoặc rải hàng loạt theo các khung giờ vàng trong ngày suốt 1–30 ngày qua Meta Graph API hoặc hàng đợi Lịch Đã Hẹn.',
+    prerequisites: ['Đã lưu ít nhất 1 Fanpage (Page ID + Page Access Token) trong mục Cài đặt & API Keys.'],
+    steps: [
+      'Bước 1: Chọn Fanpage mục tiêu ở ô "Chọn Fanpage đăng" (có thể lưu nhiều Fanpage trong Cài đặt).',
+      'Bước 2: Chọn "Bài viết Fanpage" hoặc "Story Ảnh", nhập nội dung & ảnh.',
+      'Bước 3: Bấm "Đăng ngay" hoặc chọn mẫu Khung Giờ Vàng (`3 Giờ vàng`, `4 Bài viết`, `4 Story`...), chọn Ngày bắt đầu + Số ngày rải rồi bấm "Rải lịch theo khung giờ".'
+    ],
+    tips: [
+      'Chế độ "Đẩy thẳng lên Meta API" cho phép tắt máy tính mà Meta vẫn tự đăng đúng giờ (yêu cầu cách hiện tại >= 10 phút và chỉ áp dụng cho Bài viết).',
+      'Muốn hẹn giờ Story Fanpage, hãy chọn chế độ "Lưu vào Lịch Đã Hẹn trong app".'
+    ]
   },
   publish_groups: {
-    title: 'Đăng Hàng Loạt Nhiều Tài Khoản & Hội Nhóm FB',
-    summary: 'Chọn 1 hoặc nhiều nick Facebook (tối đa 50 nick) để đăng bài hàng loạt vào hội nhóm, tường cá nhân hoặc Story hoàn toàn chạy ngầm.',
+    title: 'Đăng Hội Nhóm Facebook (Nhiều Nick)',
+    summary: 'Chọn 1 hoặc nhiều nick Facebook (tối đa 50 nick) để đăng bài hàng loạt vào các hội nhóm Facebook hoàn toàn chạy ngầm.',
     prerequisites: [
       'Ít nhất 1 nick Facebook đã LIVE.',
       'Danh sách nhóm đã quét hoặc nhập URL nhóm vào tab Nhóm Facebook.'
     ],
     steps: [
       'Bước 1: Giữ Ctrl để chọn nhiều nick FB, hoặc bấm nhanh nút "Chọn tất cả LIVE".',
-      'Bước 2: Chọn kênh (Hội nhóm / Tường cá nhân / Story), nhập nội dung + chọn ảnh.',
-      'Bước 3: Nếu đăng nhiều nick vào nhiều nhóm, bật "Chia đều hội nhóm" để mỗi nick đăng một phần tránh spam, đặt giãn cách (15 - 30 giây) rồi bấm "Đăng hàng loạt ngay".'
+      'Bước 2: Nhập nội dung + chọn ảnh, giữ Ctrl chọn các hội nhóm mục tiêu.',
+      'Bước 3: Bật "Chia đều nhóm cho các nick" để chia nhóm xoay vòng chống spam, đặt giãn cách (15–30s) rồi bấm "Đăng hội nhóm hàng loạt".'
     ],
     tips: ['Bật chế độ Chia đều hội nhóm giúp nhiều nick cùng phối hợp phủ nhóm nhanh mà vẫn an toàn.']
+  },
+  publish_profile: {
+    title: 'Đăng Bài Tường Cá Nhân FB (Hàng Loạt)',
+    summary: 'Đăng cùng lúc bài viết kèm ảnh lên tường cá nhân của nhiều nick Facebook đang LIVE chạy ngầm.',
+    prerequisites: ['Ít nhất 1 nick Facebook đã LIVE.'],
+    steps: [
+      'Bước 1: Chọn nhiều nick Facebook hoặc bấm "Chọn tất cả LIVE".',
+      'Bước 2: Nhập nội dung bài viết và chọn ảnh đính kèm (tùy chọn).',
+      'Bước 3: Bấm "Đăng tường hàng loạt" hoặc "Thêm vào lịch".'
+    ],
+    tips: ['Nên xen kẽ đăng tường cá nhân sau khi nuôi nick để tăng độ tin cậy cho tài khoản.']
+  },
+  publish_story: {
+    title: 'Đăng Story Cá Nhân FB (Hàng Loạt)',
+    summary: 'Tự động đăng Story ảnh lên hàng loạt nick Facebook cá nhân chạy ngầm qua Session Vault.',
+    prerequisites: ['Ít nhất 1 nick Facebook đã LIVE.', 'Ít nhất 1 file ảnh từ máy tính.'],
+    steps: [
+      'Bước 1: Chọn 1 hoặc nhiều nick Facebook (bấm nhanh "Chọn tất cả LIVE").',
+      'Bước 2: Bấm "Chọn ảnh Story" (ảnh dọc 9:16 hiển thị đẹp nhất).',
+      'Bước 3: Bấm "Đăng Story hàng loạt" hoặc "Thêm vào lịch".'
+    ],
+    tips: ['Mỗi nick chỉ cần đăng 1–2 Story mỗi ngày để giữ tương tác tự nhiên.']
   },
   publish_tiktok: {
     title: 'Đăng Video TikTok Hàng Loạt (Chạy Ngầm)',

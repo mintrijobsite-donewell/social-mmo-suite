@@ -68,10 +68,14 @@ function toMetaScheduleUnix(scheduledAt) {
   return Math.floor(ms / 1000);
 }
 
-async function publishFanpagePost(secretsStore, { message = '', imagePaths = [], link = '', scheduledAt = null }, log = console.log) {
-  const { metaPageId, metaAccessToken, metaPageName } = secretsStore.getRawSecrets();
+async function publishFanpagePost(secretsStore, { pageId = '', message = '', imagePaths = [], link = '', scheduledAt = null }, log = console.log) {
+  const page = typeof secretsStore.getMetaPage === 'function' ? secretsStore.getMetaPage(pageId) : null;
+  const fallback = secretsStore.getRawSecrets();
+  const metaPageId = (page && page.pageId) || (!pageId && fallback.metaPageId) || '';
+  const metaAccessToken = (page && page.accessToken) || (!pageId && fallback.metaAccessToken) || '';
+  const metaPageName = (page && page.pageName) || (!pageId && fallback.metaPageName) || '';
   if (!metaPageId || !metaAccessToken) {
-    throw new Error('Chưa cấu hình Meta Page ID & Access Token trong Cài đặt API.');
+    throw new Error(pageId ? `Không tìm thấy cấu hình Fanpage ID: ${pageId}` : 'Chưa cấu hình Meta Page ID & Access Token trong Cài đặt API.');
   }
 
   const schedUnix = toMetaScheduleUnix(scheduledAt);
@@ -151,10 +155,14 @@ async function publishFanpagePost(secretsStore, { message = '', imagePaths = [],
   return { success: true, postId: resp.data.id, scheduledUnix: schedUnix };
 }
 
-async function publishFanpageStory(secretsStore, { mediaPath }, log = console.log) {
-  const { metaPageId, metaAccessToken, metaPageName } = secretsStore.getRawSecrets();
+async function publishFanpageStory(secretsStore, { pageId = '', mediaPath }, log = console.log) {
+  const page = typeof secretsStore.getMetaPage === 'function' ? secretsStore.getMetaPage(pageId) : null;
+  const fallback = secretsStore.getRawSecrets();
+  const metaPageId = (page && page.pageId) || (!pageId && fallback.metaPageId) || '';
+  const metaAccessToken = (page && page.accessToken) || (!pageId && fallback.metaAccessToken) || '';
+  const metaPageName = (page && page.pageName) || (!pageId && fallback.metaPageName) || '';
   if (!metaPageId || !metaAccessToken) {
-    throw new Error('Chưa cấu hình Meta Page ID & Access Token trong Cài đặt API.');
+    throw new Error(pageId ? `Không tìm thấy cấu hình Fanpage ID: ${pageId}` : 'Chưa cấu hình Meta Page ID & Access Token trong Cài đặt API.');
   }
   if (!mediaPath || !fs.existsSync(mediaPath)) {
     throw new Error(`Không tìm thấy file ảnh Story: ${mediaPath}`);

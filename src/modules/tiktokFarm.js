@@ -231,8 +231,174 @@ async function postVideoTraditional(account, sessionVault, { videoPath, caption 
   });
 }
 
+const DEFAULT_SEEDING_COMMENTS = [
+  'Video hay quá ạ, ủng hộ kênh!',
+  'Thông tin rất hữu ích, cảm ơn kênh nhé.',
+  'Cho mình xin thêm thông tin chi tiết với ạ!',
+  'Nội dung chất lượng quá, đã thả tim + follow kênh.',
+  'Kênh làm thêm nhiều video chủ đề này nhé!',
+  'Quan tâm ạ, chúc kênh ngày càng phát triển!'
+];
+
+function parseTikTokTarget(rawInput) {
+  const raw = String(rawInput || '').trim();
+  if (!raw) return { username: '', url: '' };
+  if (/tiktok\.com/i.test(raw)) {
+    const match = raw.match(/tiktok\.com\/@([a-zA-Z0-9._-]+)/i);
+    if (match && match[1]) {
+      const username = match[1].replace(/^@/, '');
+      return { username, url: `https://www.tiktok.com/@${username}` };
+    }
+  }
+  const cleanUser = raw.replace(/^@/, '').replace(/[^a-zA-Z0-9._-]/g, '');
+  return {
+    username: cleanUser,
+    url: cleanUser ? `https://www.tiktok.com/@${cleanUser}` : ''
+  };
+}
+
+/**
+ * Natural TikTok Channel Seeding (Search -> Visit Channel -> Follow -> Watch Videos -> Like -> Comment)
+ */
+async function seedingTargetChannel(
+  account,
+  sessionVault,
+  {
+    targetChannel = '',
+    searchKeyword = '',
+    videoCount = 2,
+    doFollow = true,
+    doLike = true,
+    doComment = true,
+    comments = [],
+    headless = true
+  } = {},
+  log = console.log,
+  isCancelled = () => false
+) {
+  const parsed = parseTikTokTarget(targetChannel);
+  if (!parsed.username) {
+    throw new Error('Vui lòng nhập @username hoặc link kênh TikTok mục tiêu.');
+  }
+  const keyword = String(searchKeyword || parsed.username).trim();
+  const maxVideos = Math.max(1, Math.min(10, parseInt(videoCount || 2, 10)));
+  const pool = Array.isArray(comments) && comments.length > 0 ? comments : DEFAULT_SEEDING_COMMENTS;
+
+  log(`[Seeding TikTok] Nick @${account.identifier} bắt đầu tương tác kênh @${parsed.username}...`);
+
+  return withSessionContext(account, sessionVault, { headless }, async ({ context, page }) => {
+    await page.goto(`https://www.tiktok.com/search/user?q=${encodeURIComponent(keyword)}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 35000
+    });
+    await humanDelay(2500, 4000);
+
+    const state = await checkTikTokState(page, context);
+    if (state !== 'LOGGED_IN') {
+      sessionVault.updateAccount(account.id, { status: state === 'CAPTCHA_DETECTED' ? 'CHECKPOINT' : 'LOGIN_REQUIRED' });
+      throw new Error(`Nick @${account.identifier} chưa đăng nhập (${state}).`);
+    }
+
+    const userLink = page.locator(`a[href*="/@${parsed.username}"]`).first();
+    if (await userLink.isVisible({ timeout: 4000 }).catch(() => false)) {
+      await userLink.click({ force: true }).catch(() => {});
+      await humanDelay(3000, 4500);
+    } else {
+      await page.goto(parsed.url, { waitUntil: 'domcontentloaded', timeout: 35000 });
+      await humanDelay(3000, 4500);
+    }
+
+    if (doFollow && !isCancelled()) {
+      const followBtn = page.locator('button[data-e2e="follow-button"], button:has-text("Follow"), button:has-text("Theo dõi")').first();
+      if (await followBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        const txt = (await followBtn.innerText().catch(() => '')).trim().toLowerCase();
+        if (txt === 'follow' || txt === 'theo dõi') {
+          await followBtn.click({ force: true }).catch(() => {});
+          log(`[Seeding TikTok] @${account.identifier} đã Follow kênh @${parsed.username}.`);
+          await humanDelay(1500, 2500);
+        }
+      }
+    }
+
+    const videoHrefs = await page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('div[data-e2e="user-post-item"] a[href*="/video/"], a[href*="/video/"]'));
+      return Array.from(new Set(links.map((l) => l.href).filter(Boolean)));
+    }).catch(() => []);
+
+    if (videoHrefs.length === 0) {
+      log(`[Seeding TikTok] Không thấy video nào trên kênh @${parsed.username}.`);
+      return { success: true, videosInteracted: 0 };
+    }
+
+    const targets = videoHrefs.slice(0, maxVideos);
+    let doneCount = 0;
+
+    for (let i = 0; i < targets.length; i++) {
+      if (isCancelled()) break;
+      const vUrl = targets[i];
+      log(`[Seeding TikTok] @${account.identifier} đang xem video ${i + 1}/${targets.length}...`);
+      await page.goto(vUrl, { waitUntil: 'domcontentloaded', timeout: 35000 }).catch(() => {});
+      await humanDelay(2000, 3500);
+
+      const watchSec = randomInt(12, 20);
+      await sleep(watchSec * 1000);
+
+      if (doLike && !isCancelled()) {
+        const liked = await page.evaluate(() => {
+          const icon = document.querySelector('[data-e2e="like-icon"], span[class*="HeartWrapper"]');
+          const btn = icon ? icon.closest('button, [role="button"]') : null;
+          if (btn && btn.getAttribute('aria-pressed') !== 'true') {
+            btn.click();
+            return true;
+          }
+          return false;
+        }).catch(() => false);
+        if (liked) {
+          log(`[Seeding TikTok] Đã thả tim video #${i + 1}.`);
+          await humanDelay(1200, 2200);
+        }
+      }
+
+      if (doComment && !isCancelled()) {
+        const commentBox = page.locator('div[data-e2e="comment-input"] [contenteditable="true"], div[contenteditable="true"][role="textbox"]').first();
+        if (await commentBox.isVisible({ timeout: 3000 }).catch(() => false)) {
+          const text = pool[randomInt(0, pool.length - 1)];
+          await commentBox.click({ force: true });
+          await humanDelay(600, 1200);
+          await page.keyboard.insertText(String(text));
+          await humanDelay(800, 1400);
+          const postBtn = page.locator('div[data-e2e="comment-post"], button:has-text("Đăng"), button:has-text("Post")').first();
+          if (await postBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+            await postBtn.click({ force: true }).catch(() => {});
+          } else {
+            await page.keyboard.press('Enter').catch(() => {});
+          }
+          log(`[Seeding TikTok] Đã bình luận: "${text}"`);
+          await humanDelay(2000, 3200);
+        }
+      }
+
+      doneCount++;
+      if (i < targets.length - 1 && !isCancelled()) {
+        await sleep(randomInt(4, 8) * 1000);
+      }
+    }
+
+    sessionVault.updateAccount(account.id, {
+      status: 'LIVE',
+      lastActive: new Date().toISOString(),
+      lastLog: `Seeding @${parsed.username} (${doneCount} video)`
+    });
+    log(`[Seeding TikTok] Hoàn tất @${account.identifier} -> @${parsed.username} (${doneCount} video).`);
+    return { success: true, videosInteracted: doneCount };
+  });
+}
+
 module.exports = {
   checkAccountLive,
   runWarmup,
-  postVideoTraditional
+  postVideoTraditional,
+  seedingTargetChannel,
+  parseTikTokTarget,
+  DEFAULT_SEEDING_COMMENTS
 };

@@ -82,6 +82,7 @@ class SecretsStore {
       metaPageId: '',
       metaPageName: '',
       metaAccessToken: '',
+      metaPages: [],
       googleSheetsWebhook: '',
       youtubeClient: null,
       youtubeTokens: null,
@@ -104,12 +105,21 @@ class SecretsStore {
     try {
       const data = readEncryptedFileWithMigration(this.filePath, null, this.cryptoSecret);
       if (!data) return this._defaultState();
-      return {
+      const merged = {
         ...this._defaultState(),
         ...data,
         vaultAuth: { ...this._defaultState().vaultAuth, ...(data.vaultAuth || {}) },
         settings: { ...this._defaultState().settings, ...(data.settings || {}) }
       };
+      if (!Array.isArray(merged.metaPages)) merged.metaPages = [];
+      if (merged.metaPages.length === 0 && merged.metaPageId && merged.metaAccessToken) {
+        merged.metaPages = [{
+          pageId: String(merged.metaPageId),
+          pageName: String(merged.metaPageName || ''),
+          accessToken: String(merged.metaAccessToken)
+        }];
+      }
+      return merged;
     } catch {
       return this._defaultState();
     }
@@ -121,12 +131,18 @@ class SecretsStore {
   }
 
   getRawSecrets() {
+    const pages = Array.isArray(this.state.metaPages) ? this.state.metaPages : [];
+    const primary = pages[0] || (this.state.metaPageId && this.state.metaAccessToken
+      ? { pageId: this.state.metaPageId, pageName: this.state.metaPageName || '', accessToken: this.state.metaAccessToken }
+      : null);
+
     return {
       geminiKeys: [...(this.state.geminiKeys || [])],
       geminiModel: this.state.geminiModel || 'gemini-2.5-flash-lite',
-      metaPageId: this.state.metaPageId || '',
-      metaPageName: this.state.metaPageName || '',
-      metaAccessToken: this.state.metaAccessToken || '',
+      metaPageId: primary ? primary.pageId : '',
+      metaPageName: primary ? (primary.pageName || '') : '',
+      metaAccessToken: primary ? primary.accessToken : '',
+      metaPages: pages.map((p) => ({ ...p })),
       googleSheetsWebhook: this.state.googleSheetsWebhook || '',
       youtubeClient: this.state.youtubeClient ? { ...this.state.youtubeClient } : null,
       youtubeTokens: this.state.youtubeTokens ? { ...this.state.youtubeTokens } : null,
@@ -141,6 +157,11 @@ class SecretsStore {
     const va = this.state.vaultAuth || {};
     const now = this.nowFn();
 
+    const pages = Array.isArray(this.state.metaPages) ? this.state.metaPages : [];
+    const primary = pages[0] || (this.state.metaPageId && this.state.metaAccessToken
+      ? { pageId: this.state.metaPageId, pageName: this.state.metaPageName || '', accessToken: this.state.metaAccessToken }
+      : null);
+
     return {
       gemini: {
         configured: keys.length > 0,
@@ -149,10 +170,15 @@ class SecretsStore {
         previews: keys.map(maskSecret)
       },
       meta: {
-        configured: Boolean(this.state.metaPageId && this.state.metaAccessToken),
-        pageId: this.state.metaPageId || '',
-        pageName: this.state.metaPageName || '',
-        tokenPreview: this.state.metaAccessToken ? maskSecret(this.state.metaAccessToken) : ''
+        configured: Boolean(primary && primary.pageId && primary.accessToken),
+        pageId: primary ? primary.pageId : '',
+        pageName: primary ? (primary.pageName || '') : '',
+        tokenPreview: primary ? maskSecret(primary.accessToken) : '',
+        pages: pages.map((p) => ({
+          pageId: p.pageId,
+          pageName: p.pageName || '',
+          tokenPreview: maskSecret(p.accessToken)
+        }))
       },
       youtube: {
         hasClient: Boolean(ytClient && ytClient.client_id && ytClient.client_secret),
@@ -218,23 +244,69 @@ class SecretsStore {
     return this.getPublicSummary();
   }
 
+  _syncLegacyMetaFields() {
+    const first = Array.isArray(this.state.metaPages) && this.state.metaPages[0] ? this.state.metaPages[0] : null;
+    this.state.metaPageId = first ? first.pageId : '';
+    this.state.metaPageName = first ? (first.pageName || '') : '';
+    this.state.metaAccessToken = first ? first.accessToken : '';
+  }
+
+  getMetaPage(pageId = '') {
+    const pages = Array.isArray(this.state.metaPages) ? this.state.metaPages : [];
+    const cleanId = String(pageId || '').trim();
+    if (cleanId) {
+      return pages.find((p) => p.pageId === cleanId) || null;
+    }
+    if (pages.length > 0) return pages[0];
+    if (this.state.metaPageId && this.state.metaAccessToken) {
+      return {
+        pageId: this.state.metaPageId,
+        pageName: this.state.metaPageName || '',
+        accessToken: this.state.metaAccessToken
+      };
+    }
+    return null;
+  }
+
   saveMetaConfig({ pageId, pageName, accessToken } = {}) {
     const pid = String(pageId || '').trim();
     const token = String(accessToken || '').trim();
     if (!pid || !token) {
       throw new Error('Cần nhập đầy đủ Page ID và Page Access Token.');
     }
-    this.state.metaPageId = pid;
-    this.state.metaPageName = String(pageName || '').trim();
-    this.state.metaAccessToken = token;
+    if (!Array.isArray(this.state.metaPages)) this.state.metaPages = [];
+    const idx = this.state.metaPages.findIndex((p) => p.pageId === pid);
+    const cleanName = String(pageName || '').trim();
+    if (idx >= 0) {
+      this.state.metaPages[idx] = {
+        pageId: pid,
+        pageName: cleanName || this.state.metaPages[idx].pageName || '',
+        accessToken: token
+      };
+    } else {
+      this.state.metaPages.push({ pageId: pid, pageName: cleanName, accessToken: token });
+    }
+    this._syncLegacyMetaFields();
+    this._save();
+    return this.getPublicSummary();
+  }
+
+  removeMetaPage(pageId) {
+    const pid = String(pageId || '').trim();
+    if (!Array.isArray(this.state.metaPages)) this.state.metaPages = [];
+    const before = this.state.metaPages.length;
+    this.state.metaPages = this.state.metaPages.filter((p) => p.pageId !== pid);
+    if (this.state.metaPages.length === before) {
+      throw new Error('Không tìm thấy Fanpage cần xóa.');
+    }
+    this._syncLegacyMetaFields();
     this._save();
     return this.getPublicSummary();
   }
 
   clearMetaConfig() {
-    this.state.metaPageId = '';
-    this.state.metaPageName = '';
-    this.state.metaAccessToken = '';
+    this.state.metaPages = [];
+    this._syncLegacyMetaFields();
     this._save();
     return this.getPublicSummary();
   }
@@ -276,9 +348,8 @@ class SecretsStore {
 
   clearAllSecrets() {
     this.state.geminiKeys = [];
-    this.state.metaPageId = '';
-    this.state.metaPageName = '';
-    this.state.metaAccessToken = '';
+    this.state.metaPages = [];
+    this._syncLegacyMetaFields();
     this.state.googleSheetsWebhook = '';
     this.state.youtubeClient = null;
     this.state.youtubeTokens = null;
@@ -397,13 +468,16 @@ class SecretsStore {
       value = keys[idx];
       label = `Gemini API Key #${idx + 1}`;
     } else if (provider === 'meta') {
-      if (!this.state.metaAccessToken) {
+      const pages = Array.isArray(this.state.metaPages) ? this.state.metaPages : [];
+      const idx = parseInt(index, 10);
+      const targetPage = (!Number.isNaN(idx) && pages[idx]) ? pages[idx] : this.getMetaPage();
+      if (!targetPage || !targetPage.accessToken) {
         const err = new Error('Chưa lưu Meta Access Token.');
         err.statusCode = 404;
         throw err;
       }
-      value = this.state.metaAccessToken;
-      label = `Meta Page Token (${this.state.metaPageName || this.state.metaPageId})`;
+      value = targetPage.accessToken;
+      label = `Meta Page Token (${targetPage.pageName || targetPage.pageId})`;
     } else if (provider === 'youtube') {
       if (!this.state.youtubeClient) {
         const err = new Error('Chưa lưu YouTube OAuth JSON.');
@@ -457,15 +531,17 @@ class SecretsStore {
     return { ok: false, message: `Gemini Key lỗi: ${errMsg}` };
   }
 
-  async testMetaConnection() {
-    if (!this.state.metaPageId || !this.state.metaAccessToken) {
+  async testMetaConnection(pageId = '') {
+    const page = this.getMetaPage(pageId);
+    if (!page || !page.pageId || !page.accessToken) {
       return { ok: false, message: 'Chưa cấu hình Meta Page ID / Access Token.' };
     }
-    const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(this.state.metaPageId)}?fields=id,name&access_token=${encodeURIComponent(this.state.metaAccessToken)}`;
+    const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(page.pageId)}?fields=id,name&access_token=${encodeURIComponent(page.accessToken)}`;
     const res = await requestJson(url);
     if (res.status >= 200 && res.status < 300 && res.data && res.data.id) {
       if (res.data.name) {
-        this.state.metaPageName = res.data.name;
+        page.pageName = res.data.name;
+        this._syncLegacyMetaFields();
         this._save();
       }
       return { ok: true, message: `Kết nối Fanpage thành công: ${res.data.name || res.data.id}` };

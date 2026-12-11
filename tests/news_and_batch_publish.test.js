@@ -16,6 +16,7 @@ const {
 } = require('../src/modules/newsRadar');
 const { SecretsStore } = require('../src/core/secretsStore');
 const { createApp } = require('../src/server/createApp');
+const tiktokFarm = require('../src/modules/tiktokFarm');
 
 function makeKeypair() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
@@ -207,6 +208,61 @@ test('Express app exposes News Radar endpoints, path traversal guard, and multi-
       body: JSON.stringify({ accountIds: [tt1.account.id], videoPath: '', caption: 'Hi' })
     });
     assert.equal(ttMissingVideo.status, 400);
+
+    // Check help topics include new split tabs and TikTok seeding
+    assert.ok(helpBody.topics.tiktok_seeding);
+    assert.ok(helpBody.topics.publish_profile);
+    assert.ok(helpBody.topics.publish_story);
+
+    // Multi-Fanpage CRUD + Khung Giờ Vàng batch schedule (app_queue)
+    await fetch(`${info.url}/api/settings/meta`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ pageId: '111000111', pageName: 'Page Alpha', accessToken: 'EAA_TEST_TOKEN_ALPHA_123456' })
+    });
+    const meta2Res = await fetch(`${info.url}/api/settings/meta`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ pageId: '222000222', pageName: 'Page Beta', accessToken: 'EAA_TEST_TOKEN_BETA_987654' })
+    });
+    const meta2Body = await meta2Res.json();
+    assert.equal(meta2Body.secrets.meta.pages.length, 2);
+
+    const t1 = new Date(Date.now() + 30 * 60000).toISOString();
+    const t2 = new Date(Date.now() + 90 * 60000).toISOString();
+    const batchSchedRes = await fetch(`${info.url}/api/publish/meta-batch-schedule`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        pageId: '222000222',
+        type: 'post',
+        message: 'Bài hẹn giờ khung giờ vàng',
+        scheduleTimes: [t1, t2],
+        deliveryMode: 'app_queue'
+      })
+    });
+    assert.equal(batchSchedRes.status, 200);
+    const batchSchedBody = await batchSchedRes.json();
+    assert.equal(batchSchedBody.scheduledCount, 2);
+    assert.equal(batchSchedBody.schedules[0].accountId, '222000222');
+    assert.ok(batchSchedBody.schedules[0].title.includes('Page Beta'));
+
+    // Delete 1 page keeps the other intact
+    const delPageRes = await fetch(`${info.url}/api/settings/meta/111000111`, { method: 'DELETE', headers });
+    const delPageBody = await delPageRes.json();
+    assert.equal(delPageBody.secrets.meta.pages.length, 1);
+    assert.equal(delPageBody.secrets.meta.pageId, '222000222');
+
+    // TikTok seeding validation
+    const parsedTarget = tiktokFarm.parseTikTokTarget('https://www.tiktok.com/@demo.channel?lang=vi-VN');
+    assert.equal(parsedTarget.username, 'demo.channel');
+
+    const badSeed = await fetch(`${info.url}/api/tiktok/seeding`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ accountIds: [tt1.account.id], targetChannel: '' })
+    });
+    assert.equal(badSeed.status, 400);
   } finally {
     await instance.stopServer();
     fs.rmSync(tmpDir, { recursive: true, force: true });

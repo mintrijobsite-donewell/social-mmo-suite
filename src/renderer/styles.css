@@ -1057,11 +1057,66 @@ tr:hover td { background: var(--bg-hover); }
 
 #farm-fb-select,
 #farm-tt-select,
+#seed-tt-select,
 #pub-fb-account,
+#pub-prof-account,
+#pub-story-account,
 #pub-tt-account,
 #grp-fb-account,
 #pub-fb-groups-select {
   font-variant-numeric: tabular-nums;
+}
+
+.slot-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.slot-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.slot-chips-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  align-items: center;
+}
+
+.slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--nav-active-bg);
+  border: 1px solid var(--nav-active-border);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-chip button {
+  background: transparent;
+  border: none;
+  color: var(--rose);
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 0 2px;
+  line-height: 1;
 }
 
 .select-tools {

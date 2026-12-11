@@ -39,6 +39,7 @@
     newsItems: [],
     newsMeta: null,
     activeNewsResult: null,
+    metaSlots: ['08:30', '11:30', '19:30'],
     helpTopics: {},
     secretsSummary: null,
     apiToken: '',
@@ -310,6 +311,7 @@
 
   async function onLicenseUnlocked() {
     await checkLicense();
+    renderMetaSlots();
     await loadNewsMeta().catch(() => {});
     await refreshAll();
     if (!localStorage.getItem('torisu_tour_seen')) {
@@ -575,6 +577,21 @@
       const n = getSelectedValues('pub-tt-account').length;
       ttEl.textContent = `Đã chọn: ${n} nick`;
     }
+    const profEl = $('#pub-prof-selected-count');
+    if (profEl) {
+      const n = getSelectedValues('pub-prof-account').length;
+      profEl.textContent = `Đã chọn: ${n} nick`;
+    }
+    const storyEl = $('#pub-story-selected-count');
+    if (storyEl) {
+      const n = getSelectedValues('pub-story-account').length;
+      storyEl.textContent = `Đã chọn: ${n} nick`;
+    }
+    const seedEl = $('#seed-tt-selected-count');
+    if (seedEl) {
+      const n = getSelectedValues('seed-tt-select').length;
+      seedEl.textContent = `Đã chọn: ${n} nick`;
+    }
   }
 
   function selectAccountsByMode(selectId, platform, mode) {
@@ -599,8 +616,11 @@
   function renderAccountSelectors() {
     const prevFarmFb = getSelectedValues('farm-fb-select');
     const prevPubFb = getSelectedValues('pub-fb-account');
+    const prevProfFb = getSelectedValues('pub-prof-account');
+    const prevStoryFb = getSelectedValues('pub-story-account');
     const prevGrpFb = $('#grp-fb-account') ? $('#grp-fb-account').value : '';
     const prevFarmTt = getSelectedValues('farm-tt-select');
+    const prevSeedTt = getSelectedValues('seed-tt-select');
     const prevPubTt = getSelectedValues('pub-tt-account');
 
     const fbOpts = state.accounts.facebook.map(
@@ -612,19 +632,72 @@
 
     $('#farm-fb-select').innerHTML = fbOpts;
     $('#pub-fb-account').innerHTML = fbOpts || '<option value="">-- Chưa có nick FB --</option>';
+    if ($('#pub-prof-account')) $('#pub-prof-account').innerHTML = fbOpts || '<option value="">-- Chưa có nick FB --</option>';
+    if ($('#pub-story-account')) $('#pub-story-account').innerHTML = fbOpts || '<option value="">-- Chưa có nick FB --</option>';
     $('#grp-fb-account').innerHTML = fbOpts || '<option value="">-- Chưa có nick FB --</option>';
 
     $('#farm-tt-select').innerHTML = ttOpts;
+    if ($('#seed-tt-select')) $('#seed-tt-select').innerHTML = ttOpts;
     $('#pub-tt-account').innerHTML = ttOpts || '<option value="">-- Chưa có nick TikTok --</option>';
 
     restoreSelectedValues('farm-fb-select', prevFarmFb);
     restoreSelectedValues('pub-fb-account', prevPubFb);
+    restoreSelectedValues('pub-prof-account', prevProfFb);
+    restoreSelectedValues('pub-story-account', prevStoryFb);
     if (prevGrpFb && state.accounts.facebook.some((a) => a.id === prevGrpFb)) {
       $('#grp-fb-account').value = prevGrpFb;
     }
     restoreSelectedValues('farm-tt-select', prevFarmTt);
+    restoreSelectedValues('seed-tt-select', prevSeedTt);
     restoreSelectedValues('pub-tt-account', prevPubTt);
     updateSelectedCountBadges();
+  }
+
+  const META_SLOT_PRESETS = {
+    standard: ['08:30', '11:30', '19:30'],
+    post: ['07:30', '11:30', '16:30', '20:00'],
+    story: ['08:00', '12:00', '17:30', '21:00'],
+    dense: ['07:00', '09:30', '12:00', '15:30', '18:30', '21:00']
+  };
+
+  function renderMetaSlots() {
+    const box = $('#meta-slots-container');
+    if (!box) return;
+    const sorted = Array.from(new Set(state.metaSlots)).sort();
+    state.metaSlots = sorted;
+    if (sorted.length === 0) {
+      box.innerHTML = '<span class="stat-sub">Chưa chọn khung giờ nào. Bấm mẫu nhanh hoặc thêm giờ bên dưới.</span>';
+    } else {
+      box.innerHTML = sorted.map((t) => `
+        <span class="slot-chip">
+          <span>${escapeHtml(t)}</span>
+          <button type="button" title="Xóa khung giờ này" data-del-slot="${escapeHtml(t)}">×</button>
+        </span>
+      `).join('');
+    }
+    const days = Math.max(1, Math.min(30, parseInt(($('#meta-spread-days') && $('#meta-spread-days').value) || '1', 10)));
+    const sumEl = $('#meta-slots-summary');
+    if (sumEl) {
+      sumEl.textContent = `${sorted.length} khung giờ/ngày • Dự kiến ${sorted.length * days} bài`;
+    }
+  }
+
+  function buildScheduledIsoList() {
+    const startInput = $('#meta-start-date');
+    const today = new Date();
+    const fallbackDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const baseStr = (startInput && startInput.value) ? startInput.value : fallbackDate;
+    const [y, m, d] = baseStr.split('-').map((n) => parseInt(n, 10));
+    const days = Math.max(1, Math.min(30, parseInt(($('#meta-spread-days') && $('#meta-spread-days').value) || '1', 10)));
+    const out = [];
+    for (let offset = 0; offset < days; offset++) {
+      for (const hhmm of state.metaSlots) {
+        const [hh, mm] = hhmm.split(':').map((n) => parseInt(n, 10));
+        const dt = new Date(y, m - 1, d + offset, hh || 0, mm || 0, 0, 0);
+        if (Number.isFinite(dt.getTime())) out.push(dt.toISOString());
+      }
+    }
+    return out;
   }
 
   function renderGroups() {
@@ -769,10 +842,45 @@
     }
     if (sec.gemini.model) $('#set-gemini-model').value = sec.gemini.model;
 
-    $('#meta-saved-status').innerHTML = sec.meta.configured
-      ? `<span class="badge badge-green">Đã lưu & ẩn: ${escapeHtml(sec.meta.pageName || sec.meta.pageId)} (${escapeHtml(sec.meta.tokenPreview)})</span>`
+    const pages = Array.isArray(sec.meta.pages) && sec.meta.pages.length > 0
+      ? sec.meta.pages
+      : (sec.meta.configured ? [{ pageId: sec.meta.pageId, pageName: sec.meta.pageName || '', tokenPreview: sec.meta.tokenPreview }] : []);
+
+    $('#meta-saved-status').innerHTML = pages.length > 0
+      ? `<span class="badge badge-green">Đã lưu ${pages.length} Fanpage (${escapeHtml(pages[0].pageName || pages[0].pageId)})</span>`
       : '<span class="badge badge-slate">Chưa cấu hình Meta API</span>';
-    $('#btn-reveal-meta').classList.toggle('hidden', !sec.meta.configured);
+    $('#btn-reveal-meta').classList.toggle('hidden', pages.length === 0);
+
+    const pagesBox = $('#meta-pages-list');
+    if (pagesBox) {
+      if (pages.length > 0) {
+        pagesBox.innerHTML = pages.map((p, idx) => `
+          <span class="masked-pill">
+            <span>${String(idx + 1).padStart(2, '0')}. ${escapeHtml(p.pageName || p.pageId)} (${escapeHtml(p.tokenPreview)})</span>
+            <button type="button" class="icon-mini-btn" title="Kiểm tra kết nối Page" data-test-meta-page="${escapeHtml(p.pageId)}">🔌</button>
+            <button type="button" class="icon-mini-btn" title="Xem Token (tự ẩn 20s)" data-reveal-provider="meta" data-reveal-index="${idx}">👁</button>
+            <button type="button" class="icon-mini-btn danger" title="Xóa Fanpage này" data-del-meta-page="${escapeHtml(p.pageId)}">×</button>
+          </span>
+        `).join('');
+      } else {
+        pagesBox.textContent = 'Chưa có Fanpage nào.';
+      }
+    }
+
+    const pageSelect = $('#meta-page-select');
+    if (pageSelect) {
+      const prevPage = pageSelect.value;
+      if (pages.length > 0) {
+        pageSelect.innerHTML = pages.map((p, idx) => `
+          <option value="${escapeHtml(p.pageId)}">${String(idx + 1).padStart(2, '0')}. ${escapeHtml(p.pageName || `Fanpage ${p.pageId}`)} (ID: ${escapeHtml(p.pageId)})</option>
+        `).join('');
+        if (prevPage && pages.some((p) => p.pageId === prevPage)) {
+          pageSelect.value = prevPage;
+        }
+      } else {
+        pageSelect.innerHTML = '<option value="">-- Chưa cấu hình Fanpage (vào Cài Đặt để thêm) --</option>';
+      }
+    }
 
     $('#yt-saved-status').innerHTML = sec.youtube.connected
       ? `<span class="badge badge-green">Đã kết nối YouTube (${escapeHtml(sec.youtube.clientIdPreview)})</span>`
@@ -1267,6 +1375,30 @@
     });
     $('#pub-fb-account').onchange = updateSelectedCountBadges;
     $('#pub-tt-account').onchange = updateSelectedCountBadges;
+    if ($('#pub-prof-account')) $('#pub-prof-account').onchange = updateSelectedCountBadges;
+    if ($('#pub-story-account')) $('#pub-story-account').onchange = updateSelectedCountBadges;
+    if ($('#seed-tt-select')) $('#seed-tt-select').onchange = updateSelectedCountBadges;
+
+    // Seeding Target TikTok Channel
+    $('#btn-run-tt-seeding').onclick = async () => {
+      const accountIds = getSelectedValues('seed-tt-select');
+      try {
+        const res = await api('/api/tiktok/seeding', {
+          method: 'POST',
+          body: JSON.stringify({
+            accountIds,
+            targetChannel: $('#seed-tt-target').value,
+            searchKeyword: $('#seed-tt-keyword').value,
+            videoCount: Number($('#seed-tt-videos').value || 2),
+            doFollow: $('#seed-tt-follow').checked,
+            doLike: $('#seed-tt-like').checked,
+            doComment: $('#seed-tt-comment').checked,
+            comments: $('#seed-tt-comments').value
+          })
+        });
+        toast(res.message);
+      } catch (e) { toast(e.message, true); }
+    };
 
     // File pickers
     $('#btn-pick-meta-imgs').onclick = async () => {
@@ -1277,6 +1409,18 @@
       const files = await pickLocalFiles({ multiple: true, filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
       if (files.length) $('#pub-fb-imgs').value = files.join('\n');
     };
+    if ($('#btn-pick-prof-imgs')) {
+      $('#btn-pick-prof-imgs').onclick = async () => {
+        const files = await pickLocalFiles({ multiple: true, filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+        if (files.length) $('#pub-prof-imgs').value = files.join('\n');
+      };
+    }
+    if ($('#btn-pick-story-imgs')) {
+      $('#btn-pick-story-imgs').onclick = async () => {
+        const files = await pickLocalFiles({ multiple: false, filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+        if (files.length) $('#pub-story-imgs').value = files[0];
+      };
+    }
     $('#btn-pick-tt-video').onclick = async () => {
       const files = await pickLocalFiles({ multiple: false, filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'webm'] }] });
       if (files.length) $('#pub-tt-video').value = files[0];
@@ -1286,31 +1430,101 @@
       if (files.length) $('#pub-yt-video').value = files[0];
     };
 
-    // Meta API publish
-    $('#btn-pub-meta').onclick = async () => {
+    // Meta API Fanpage slots & batch scheduler
+    if ($('#btn-meta-manage-pages')) {
+      $('#btn-meta-manage-pages').onclick = () => switchTab('settings');
+    }
+    if ($('#meta-start-date') && !$('#meta-start-date').value) {
+      const d = new Date();
+      $('#meta-start-date').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    $$('[data-slot-preset]').forEach((btn) => {
+      btn.onclick = () => {
+        const preset = META_SLOT_PRESETS[btn.dataset.slotPreset];
+        if (preset) {
+          state.metaSlots = [...preset];
+          renderMetaSlots();
+        }
+      };
+    });
+    if ($('#btn-add-meta-slot')) {
+      $('#btn-add-meta-slot').onclick = () => {
+        const val = ($('#meta-new-slot-input') && $('#meta-new-slot-input').value || '').trim();
+        if (!/^\d{2}:\d{2}$/.test(val)) {
+          toast('Vui lòng chọn giờ hợp lệ (HH:mm).', true);
+          return;
+        }
+        state.metaSlots.push(val);
+        renderMetaSlots();
+      };
+    }
+    if ($('#btn-clear-meta-slots')) {
+      $('#btn-clear-meta-slots').onclick = () => {
+        state.metaSlots = [];
+        renderMetaSlots();
+      };
+    }
+    if ($('#meta-slots-container')) {
+      $('#meta-slots-container').onclick = (e) => {
+        const delBtn = e.target.closest('[data-del-slot]');
+        if (!delBtn) return;
+        state.metaSlots = state.metaSlots.filter((s) => s !== delBtn.dataset.delSlot);
+        renderMetaSlots();
+      };
+    }
+    if ($('#meta-spread-days')) {
+      $('#meta-spread-days').oninput = renderMetaSlots;
+    }
+
+    $('#btn-pub-meta-now').onclick = async () => {
+      const pageId = ($('#meta-page-select') && $('#meta-page-select').value) || '';
       const type = $('#meta-post-type').value;
       const imgs = $('#meta-post-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      const schedVal = $('#meta-post-sched').value;
       try {
         if (type === 'story') {
-          await api('/api/publish/meta-story', { method: 'POST', body: JSON.stringify({ mediaPath: imgs[0] || '' }) });
+          await api('/api/publish/meta-story', {
+            method: 'POST',
+            body: JSON.stringify({ pageId, mediaPath: imgs[0] || '' })
+          });
         } else {
           await api('/api/publish/meta-post', {
             method: 'POST',
             body: JSON.stringify({
+              pageId,
               message: $('#meta-post-msg').value,
-              imagePaths: imgs,
-              scheduledAt: schedVal ? new Date(schedVal).toISOString() : null
+              imagePaths: imgs
             })
           });
         }
-        toast('Đã gửi yêu cầu Meta Graph API thành công!');
+        toast('Đã đăng lên Fanpage qua Meta API thành công!');
       } catch (e) { toast(e.message, true); }
     };
 
-    // FB Groups / Profile / Story (Multi-account Batch)
+    $('#btn-pub-meta-schedule').onclick = async () => {
+      const pageId = ($('#meta-page-select') && $('#meta-page-select').value) || '';
+      const type = $('#meta-post-type').value;
+      const imgs = $('#meta-post-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const deliveryMode = ($('#meta-sched-delivery') && $('#meta-sched-delivery').value) || 'meta_api';
+      const scheduleTimes = buildScheduledIsoList();
+      try {
+        const res = await api('/api/publish/meta-batch-schedule', {
+          method: 'POST',
+          body: JSON.stringify({
+            pageId,
+            type,
+            message: $('#meta-post-msg').value,
+            imagePaths: imgs,
+            scheduleTimes,
+            deliveryMode
+          })
+        });
+        toast(res.message, !res.success);
+        await refreshAll();
+      } catch (e) { toast(e.message, true); }
+    };
+
+    // FB Groups (Multi-account Batch)
     $('#btn-pub-fb-now').onclick = async () => {
-      const mode = $('#pub-fb-mode').value;
       const accountIds = getSelectedValues('pub-fb-account');
       const content = $('#pub-fb-content').value;
       const imagePaths = $('#pub-fb-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -1318,24 +1532,15 @@
       const splitGroups = Boolean($('#pub-fb-split-groups') && $('#pub-fb-split-groups').checked);
       const delaySec = Number(($('#pub-fb-delay') && $('#pub-fb-delay').value) || 15);
       try {
-        if (mode === 'groups') {
-          const res = await api('/api/publish/fb-groups', {
-            method: 'POST',
-            body: JSON.stringify({ accountIds, groupUrls, content, imagePaths, delaySec, splitGroups })
-          });
-          toast(res.message);
-        } else {
-          const res = await api('/api/publish/fb-profile-story', {
-            method: 'POST',
-            body: JSON.stringify({ accountIds, mode, content, imagePaths })
-          });
-          toast(res.message);
-        }
+        const res = await api('/api/publish/fb-groups', {
+          method: 'POST',
+          body: JSON.stringify({ accountIds, groupUrls, content, imagePaths, delaySec, splitGroups })
+        });
+        toast(res.message);
       } catch (e) { toast(e.message, true); }
     };
 
     $('#btn-sched-fb').onclick = async () => {
-      const mode = $('#pub-fb-mode').value;
       const accountIds = getSelectedValues('pub-fb-account');
       const content = $('#pub-fb-content').value;
       const imagePaths = $('#pub-fb-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -1350,14 +1555,92 @@
         await api('/api/schedules', {
           method: 'POST',
           body: JSON.stringify({
-            channel: mode === 'groups' ? 'fb_group' : 'fb_profile_story',
-            title: mode === 'groups' ? `Đăng ${groupUrls.length} nhóm (${accountIds.length} nick)` : `Đăng FB ${mode} (${accountIds.length} nick)`,
+            channel: 'fb_group',
+            title: `Đăng ${groupUrls.length} nhóm (${accountIds.length} nick)`,
             accountId: accountIds[0],
             scheduledAt: new Date(Date.now() + 60000).toISOString(),
-            data: { mode, accountIds, groupUrls, content, imagePaths, splitGroups, delaySec }
+            data: { accountIds, groupUrls, content, imagePaths, splitGroups, delaySec }
           })
         });
         toast('Đã thêm vào Lịch Đăng Tổng Hợp!');
+        await refreshAll();
+      } catch (e) { toast(e.message, true); }
+    };
+
+    // FB Personal Profile (Multi-account Batch)
+    $('#btn-pub-prof-now').onclick = async () => {
+      const accountIds = getSelectedValues('pub-prof-account');
+      const content = $('#pub-prof-content').value;
+      const imagePaths = $('#pub-prof-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      try {
+        const res = await api('/api/publish/fb-profile-story', {
+          method: 'POST',
+          body: JSON.stringify({ accountIds, mode: 'profile', content, imagePaths })
+        });
+        toast(res.message);
+      } catch (e) { toast(e.message, true); }
+    };
+
+    $('#btn-sched-prof').onclick = async () => {
+      const accountIds = getSelectedValues('pub-prof-account');
+      const content = $('#pub-prof-content').value;
+      const imagePaths = $('#pub-prof-imgs').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      const schedVal = $('#pub-prof-sched').value;
+      if (accountIds.length === 0) {
+        toast('Vui lòng chọn ít nhất 1 nick Facebook.', true);
+        return;
+      }
+      try {
+        await api('/api/schedules', {
+          method: 'POST',
+          body: JSON.stringify({
+            channel: 'fb_profile_story',
+            title: `Tường cá nhân (${accountIds.length} nick FB)`,
+            accountId: accountIds[0],
+            scheduledAt: schedVal ? new Date(schedVal).toISOString() : new Date(Date.now() + 60000).toISOString(),
+            data: { mode: 'profile', accountIds, content, imagePaths }
+          })
+        });
+        toast('Đã hẹn giờ đăng tường cá nhân!');
+        await refreshAll();
+      } catch (e) { toast(e.message, true); }
+    };
+
+    // FB Personal Story (Multi-account Batch)
+    $('#btn-pub-story-now').onclick = async () => {
+      const accountIds = getSelectedValues('pub-story-account');
+      const rawImg = ($('#pub-story-imgs').value || '').trim();
+      const imagePaths = rawImg ? [rawImg] : [];
+      try {
+        const res = await api('/api/publish/fb-profile-story', {
+          method: 'POST',
+          body: JSON.stringify({ accountIds, mode: 'story', imagePaths })
+        });
+        toast(res.message);
+      } catch (e) { toast(e.message, true); }
+    };
+
+    $('#btn-sched-story').onclick = async () => {
+      const accountIds = getSelectedValues('pub-story-account');
+      const rawImg = ($('#pub-story-imgs').value || '').trim();
+      const imagePaths = rawImg ? [rawImg] : [];
+      const schedVal = $('#pub-story-sched').value;
+      if (accountIds.length === 0) {
+        toast('Vui lòng chọn ít nhất 1 nick Facebook.', true);
+        return;
+      }
+      try {
+        await api('/api/schedules', {
+          method: 'POST',
+          body: JSON.stringify({
+            channel: 'fb_profile_story',
+            title: `Story cá nhân (${accountIds.length} nick FB)`,
+            accountId: accountIds[0],
+            scheduledAt: schedVal ? new Date(schedVal).toISOString() : new Date(Date.now() + 60000).toISOString(),
+            data: { mode: 'story', accountIds, imagePaths }
+          })
+        });
+        toast('Đã hẹn giờ đăng Story cá nhân!');
         await refreshAll();
       } catch (e) { toast(e.message, true); }
     };
@@ -1613,13 +1896,14 @@
     $('#btn-ai-send-meta').onclick = () => {
       $('#meta-post-msg').value = $('#ai-output').value;
       switchTab('publish');
-      toast('Đã chuyển nội dung sang Fanpage!');
+      switchPublishSubtab('meta');
+      toast('Đã chuyển nội dung sang Lên Lịch Fanpage!');
     };
     $('#btn-ai-send-groups').onclick = () => {
       $('#pub-fb-content').value = $('#ai-output').value;
       switchTab('publish');
-      $$('[data-pub-tab]').find((b) => b.dataset.pubTab === 'groups').click();
-      toast('Đã chuyển nội dung sang Đăng Hội Nhóm!');
+      switchPublishSubtab('groups');
+      toast('Đã chuyển nội dung sang Hội Nhóm FB!');
     };
 
     // Settings & Secrets Vault
@@ -1659,6 +1943,26 @@
         toast(res.message);
       } catch (e) { toast(e.message, true); }
     };
+    if ($('#meta-pages-list')) {
+      $('#meta-pages-list').onclick = async (e) => {
+        const testBtn = e.target.closest('[data-test-meta-page]');
+        const delBtn = e.target.closest('[data-del-meta-page]');
+        try {
+          if (testBtn) {
+            const res = await api('/api/settings/meta/test', {
+              method: 'POST',
+              body: JSON.stringify({ pageId: testBtn.dataset.testMetaPage })
+            });
+            renderSecrets(res.secrets);
+            toast(res.message, !res.ok);
+          } else if (delBtn) {
+            const res = await api(`/api/settings/meta/${encodeURIComponent(delBtn.dataset.delMetaPage)}`, { method: 'DELETE' });
+            renderSecrets(res.secrets);
+            toast(res.message);
+          }
+        } catch (err) { toast(err.message, true); }
+      };
+    }
     $('#btn-test-meta').onclick = async () => {
       try {
         const res = await api('/api/settings/meta/test', { method: 'POST' });
@@ -1669,7 +1973,7 @@
     $('#btn-clear-meta').onclick = async () => {
       const res = await api('/api/settings/meta', { method: 'DELETE' });
       renderSecrets(res.secrets);
-      toast('Đã xóa Meta Token.');
+      toast('Đã xóa hết Fanpage Meta Token.');
     };
 
     $('#btn-save-yt').onclick = async () => {
@@ -1762,6 +2066,7 @@
       await pollOnceForApproval(true);
       return;
     }
+    renderMetaSlots();
     await loadNewsMeta().catch(() => {});
     await refreshAll();
     if (!localStorage.getItem('torisu_tour_seen')) {

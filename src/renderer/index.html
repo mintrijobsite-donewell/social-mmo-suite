@@ -358,9 +358,9 @@
           </div>
         </section>
 
-        <!-- TAB 3: FARM / WARMUP -->
+        <!-- TAB 3: FARM / WARMUP & TIKTOK SEEDING -->
         <section id="tab-farm" class="tab-panel hidden">
-          <div class="grid-2">
+          <div class="grid-2" style="margin-bottom:16px;">
             <div class="card">
               <div class="card-header">
                 <span class="card-title">🌱 Nuôi Nick Facebook (Chạy Ngầm)</span>
@@ -369,6 +369,11 @@
               <div class="field">
                 <label>Chọn nick Facebook cần nuôi (giữ Ctrl để chọn nhiều):</label>
                 <select id="farm-fb-select" class="select" multiple size="5"></select>
+                <div class="select-tools">
+                  <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="farm-fb-select" data-sel-plat="facebook" data-sel-mode="live">Chọn tất cả LIVE</button>
+                  <button type="button" class="btn btn-sm" data-sel-acc="farm-fb-select" data-sel-plat="facebook" data-sel-mode="all">Chọn tất cả</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="farm-fb-select" data-sel-plat="facebook" data-sel-mode="none">Bỏ chọn</button>
+                </div>
               </div>
               <div class="grid-2">
                 <div class="field">
@@ -393,8 +398,13 @@
                 <button class="help-btn" data-help="farm_tiktok">?</button>
               </div>
               <div class="field">
-                <label>Chọn nick TikTok cần nuôi:</label>
+                <label>Chọn nick TikTok cần nuôi (giữ Ctrl để chọn nhiều):</label>
                 <select id="farm-tt-select" class="select" multiple size="5"></select>
+                <div class="select-tools">
+                  <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="farm-tt-select" data-sel-plat="tiktok" data-sel-mode="live">Chọn tất cả LIVE</button>
+                  <button type="button" class="btn btn-sm" data-sel-acc="farm-tt-select" data-sel-plat="tiktok" data-sel-mode="all">Chọn tất cả</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="farm-tt-select" data-sel-plat="tiktok" data-sel-mode="none">Bỏ chọn</button>
+                </div>
               </div>
               <div class="grid-2">
                 <div class="field">
@@ -413,30 +423,91 @@
               <button id="btn-run-tt-farm" class="btn btn-cyan">▶ Chạy Nuôi Nick TikTok Ngầm</button>
             </div>
           </div>
+
+          <!-- CARD SEEDING KÊNH TIKTOK -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">🎯 Seeding Kênh TikTok Mục Tiêu (Follow • Xem • Tim • Bình luận)</span>
+              <button class="help-btn" data-help="tiktok_seeding">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin-bottom:0;">Chọn nick TikTok đi Seeding (giữ Ctrl):</label>
+                    <span class="badge badge-cyan" id="seed-tt-selected-count">Đã chọn: 0 nick</span>
+                  </div>
+                  <select id="seed-tt-select" class="select" multiple size="5"></select>
+                  <div class="select-tools">
+                    <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="seed-tt-select" data-sel-plat="tiktok" data-sel-mode="live">Chọn tất cả LIVE</button>
+                    <button type="button" class="btn btn-sm" data-sel-acc="seed-tt-select" data-sel-plat="tiktok" data-sel-mode="all">Chọn tất cả</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="seed-tt-select" data-sel-plat="tiktok" data-sel-mode="none">Bỏ chọn</button>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label>Kênh TikTok mục tiêu (@username hoặc URL):</label>
+                    <input id="seed-tt-target" type="text" class="input" placeholder="vd: @tenkenh hoặc link kênh..." />
+                  </div>
+                  <div class="field">
+                    <label>Từ khóa tìm kiếm kênh (tùy chọn):</label>
+                    <input id="seed-tt-keyword" type="text" class="input" placeholder="Mặc định dùng @username" />
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="grid-2" style="margin-bottom:8px;align-items:center;">
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Số video tương tác / nick:</label>
+                    <input id="seed-tt-videos" type="number" class="input" value="2" min="1" max="10" />
+                  </div>
+                  <div class="row-gap" style="padding-top:16px;">
+                    <label style="display:flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;"><input id="seed-tt-follow" type="checkbox" checked /> Follow</label>
+                    <label style="display:flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;"><input id="seed-tt-like" type="checkbox" checked /> Thả tim</label>
+                    <label style="display:flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;"><input id="seed-tt-comment" type="checkbox" checked /> Bình luận</label>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Kho câu bình luận Seeding (mỗi dòng 1 câu, để trống = dùng mẫu tự nhiên):</label>
+                  <textarea id="seed-tt-comments" class="textarea" rows="3" placeholder="Video hay quá ạ!&#10;Cho mình xin thêm thông tin chi tiết nhé!"></textarea>
+                </div>
+                <button id="btn-run-tt-seeding" class="btn btn-emerald">🎯 Chạy Seeding Kênh TikTok Hàng Loạt</button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- TAB 4: PUBLISH & SCHEDULE -->
         <section id="tab-publish" class="tab-panel hidden">
           <div class="subtabs">
-            <button class="subtab active" data-pub-tab="meta">📘 Fanpage & Story (Meta API)</button>
-            <button class="subtab" data-pub-tab="groups">👥 Đăng Hội Nhóm FB (Ngầm)</button>
-            <button class="subtab" data-pub-tab="tiktok">🎬 Đăng TikTok (Truyền thống)</button>
-            <button class="subtab" data-pub-tab="youtube">▶️ Đăng YouTube (API)</button>
-            <button class="subtab" data-pub-tab="schedule">🗓 Lịch Đăng Tổng Hợp</button>
+            <button class="subtab active" data-pub-tab="meta">📘 Lên Lịch Fanpage</button>
+            <button class="subtab" data-pub-tab="groups">👥 Hội Nhóm FB</button>
+            <button class="subtab" data-pub-tab="profile">🧑 Tường Cá Nhân FB</button>
+            <button class="subtab" data-pub-tab="story">📸 Story Cá Nhân FB</button>
+            <button class="subtab" data-pub-tab="tiktok">🎬 Đăng TikTok</button>
+            <button class="subtab" data-pub-tab="youtube">▶️ YouTube</button>
+            <button class="subtab" data-pub-tab="schedule">🗓 Lịch Đã Hẹn</button>
           </div>
 
-          <!-- Subtab: Meta API -->
+          <!-- Subtab 1: Fanpage & Khung Giờ Vàng -->
           <div id="pub-meta" class="pub-panel card">
             <div class="card-header">
-              <span class="card-title">Đăng Bài / Story Fanpage qua Meta Graph API (Siêu nhẹ)</span>
+              <span class="card-title">📘 Đăng & Rải Lịch Fanpage (Khung Giờ Vàng • Meta API)</span>
               <button class="help-btn" data-help="publish_meta_api">?</button>
             </div>
             <div class="grid-2">
               <div>
                 <div class="field">
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin-bottom:0;">Chọn Fanpage đăng:</label>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-meta-manage-pages">⚙️ Quản lý Fanpage</button>
+                  </div>
+                  <select id="meta-page-select" class="select"></select>
+                </div>
+                <div class="field">
                   <label>Loại đăng Fanpage:</label>
                   <select id="meta-post-type" class="select">
-                    <option value="post">Bài viết Fanpage (Chữ / Ảnh / Hẹn giờ)</option>
+                    <option value="post">Bài viết Fanpage (Chữ / Ảnh)</option>
                     <option value="story">Story Ảnh Fanpage</option>
                   </select>
                 </div>
@@ -444,30 +515,64 @@
                   <label>Nội dung bài viết:</label>
                   <textarea id="meta-post-msg" class="textarea" rows="5" placeholder="Nhập nội dung bài viết Fanpage..."></textarea>
                 </div>
-              </div>
-              <div>
                 <div class="field">
-                  <label>Đường dẫn ảnh (mỗi dòng 1 file, hoặc bấm Chọn ảnh):</label>
+                  <label>Đường dẫn ảnh (mỗi dòng 1 file):</label>
                   <div class="row-gap" style="margin-bottom:6px;">
                     <button type="button" class="btn btn-sm" id="btn-pick-meta-imgs">📂 Chọn ảnh từ máy</button>
                   </div>
                   <textarea id="meta-post-imgs" class="textarea" rows="2" placeholder="C:\path\image.jpg"></textarea>
                 </div>
-                <div class="field">
-                  <label>Hẹn giờ đăng (để trống nếu đăng ngay, cách hiện tại >=10 phút):</label>
-                  <input id="meta-post-sched" type="datetime-local" class="input" />
+              </div>
+
+              <div>
+                <div class="slot-box">
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
+                    <strong style="font-size:13px;">⏰ Rải Lịch Khung Giờ Vàng</strong>
+                    <span id="meta-slots-summary" class="badge badge-cyan">3 khung giờ/ngày</span>
+                  </div>
+                  <div class="grid-2" style="margin-bottom:8px;">
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Ngày bắt đầu:</label>
+                      <input id="meta-start-date" type="date" class="input" />
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Số ngày rải lịch (1 - 30):</label>
+                      <input id="meta-spread-days" type="number" class="input" value="1" min="1" max="30" />
+                    </div>
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Phương thức hẹn giờ:</label>
+                    <select id="meta-sched-delivery" class="select">
+                      <option value="meta_api">Đẩy thẳng lên Meta API (tắt máy vẫn tự đăng, &gt;= 10 phút)</option>
+                      <option value="app_queue">Lưu vào Lịch Đã Hẹn trong app (hỗ trợ cả Story)</option>
+                    </select>
+                  </div>
+                  <div class="slot-preset-bar">
+                    <span class="stat-sub">Mẫu nhanh:</span>
+                    <button type="button" class="btn btn-sm btn-ghost" data-slot-preset="standard">3 Giờ vàng</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-slot-preset="post">4 Bài viết</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-slot-preset="story">4 Story</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-slot-preset="dense">6 Cữ dày</button>
+                  </div>
+                  <div id="meta-slots-container" class="slot-chips-box"></div>
+                  <div class="row-gap" style="margin-top:8px;">
+                    <input type="time" id="meta-new-slot-input" value="12:00" class="input" style="width:125px;padding:6px 10px;" />
+                    <button type="button" class="btn btn-sm btn-cyan" id="btn-add-meta-slot">+ Thêm giờ</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-meta-slots" style="margin-left:auto;">Xóa hết giờ</button>
+                  </div>
                 </div>
-                <div class="row-gap">
-                  <button id="btn-pub-meta" class="btn btn-primary">🚀 Thực hiện qua Meta API</button>
+                <div class="row-gap" style="margin-top:12px;">
+                  <button id="btn-pub-meta-now" class="btn btn-primary">🚀 Đăng ngay bây giờ</button>
+                  <button id="btn-pub-meta-schedule" class="btn btn-emerald">🗓 Rải lịch theo khung giờ</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Subtab: FB Groups & Profile/Story -->
+          <!-- Subtab 2: FB Groups (Multi-account) -->
           <div id="pub-groups" class="pub-panel card hidden">
             <div class="card-header">
-              <span class="card-title">Đăng Hội Nhóm / Tường Cá Nhân / Story bằng Session Vault (Ngầm)</span>
+              <span class="card-title">👥 Đăng Hội Nhóm Facebook (Nhiều Tài Khoản • Chạy Ngầm)</span>
               <button class="help-btn" data-help="publish_groups">?</button>
             </div>
             <div class="grid-2">
@@ -485,16 +590,8 @@
                   </div>
                 </div>
                 <div class="field">
-                  <label>Kênh đăng:</label>
-                  <select id="pub-fb-mode" class="select">
-                    <option value="groups">Đăng vào danh sách Hội Nhóm đã chọn</option>
-                    <option value="profile">Đăng lên Tường cá nhân</option>
-                    <option value="story">Đăng lên Story cá nhân (cần ảnh)</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>Nội dung bài viết:</label>
-                  <textarea id="pub-fb-content" class="textarea" rows="4" placeholder="Nội dung bài đăng..."></textarea>
+                  <label>Nội dung bài đăng hội nhóm:</label>
+                  <textarea id="pub-fb-content" class="textarea" rows="5" placeholder="Nội dung bài đăng..."></textarea>
                 </div>
               </div>
               <div>
@@ -506,8 +603,8 @@
                   <textarea id="pub-fb-imgs" class="textarea" rows="2" placeholder="Đường dẫn ảnh..."></textarea>
                 </div>
                 <div class="field">
-                  <label>Danh sách URL nhóm mục tiêu (giữ Ctrl chọn nhiều nếu đăng Hội Nhóm):</label>
-                  <select id="pub-fb-groups-select" class="select" multiple size="4"></select>
+                  <label>Danh sách URL nhóm mục tiêu (giữ Ctrl chọn nhiều nhóm):</label>
+                  <select id="pub-fb-groups-select" class="select" multiple size="5"></select>
                 </div>
                 <div class="grid-2" style="margin-bottom:10px;align-items:center;">
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:var(--text-main);">
@@ -520,8 +617,94 @@
                   </div>
                 </div>
                 <div class="row-gap">
-                  <button id="btn-pub-fb-now" class="btn btn-primary">🚀 Đăng hàng loạt ngay</button>
+                  <button id="btn-pub-fb-now" class="btn btn-primary">🚀 Đăng hội nhóm hàng loạt</button>
                   <button id="btn-sched-fb" class="btn btn-ghost">🗓 Thêm vào lịch đăng</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab 3: FB Personal Profile (Multi-account) -->
+          <div id="pub-profile" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">🧑 Đăng Bài Tường Cá Nhân Facebook (Nhiều Tài Khoản)</span>
+              <button class="help-btn" data-help="publish_profile">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin-bottom:0;">Chọn 1 hoặc nhiều nick Facebook (giữ Ctrl):</label>
+                    <span class="badge badge-cyan" id="pub-prof-selected-count">Đã chọn: 0 nick</span>
+                  </div>
+                  <select id="pub-prof-account" class="select" multiple size="5"></select>
+                  <div class="select-tools">
+                    <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="pub-prof-account" data-sel-plat="facebook" data-sel-mode="live">Chọn tất cả LIVE</button>
+                    <button type="button" class="btn btn-sm" data-sel-acc="pub-prof-account" data-sel-plat="facebook" data-sel-mode="all">Chọn tất cả</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="pub-prof-account" data-sel-plat="facebook" data-sel-mode="none">Bỏ chọn</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Ảnh đính kèm (tùy chọn):</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-pick-prof-imgs">📂 Chọn ảnh từ máy</button>
+                  </div>
+                  <textarea id="pub-prof-imgs" class="textarea" rows="2" placeholder="Đường dẫn ảnh..."></textarea>
+                </div>
+              </div>
+              <div>
+                <div class="field">
+                  <label>Nội dung đăng lên Tường cá nhân:</label>
+                  <textarea id="pub-prof-content" class="textarea" rows="7" placeholder="Hôm nay bạn muốn chia sẻ gì lên tường các nick?..."></textarea>
+                </div>
+                <div class="field">
+                  <label>Hẹn giờ đăng trên app (tùy chọn):</label>
+                  <input id="pub-prof-sched" type="datetime-local" class="input" />
+                </div>
+                <div class="row-gap">
+                  <button id="btn-pub-prof-now" class="btn btn-primary">🧑 Đăng tường hàng loạt</button>
+                  <button id="btn-sched-prof" class="btn btn-ghost">🗓 Hẹn giờ đăng tường</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab 4: FB Personal Story (Multi-account) -->
+          <div id="pub-story" class="pub-panel card hidden">
+            <div class="card-header">
+              <span class="card-title">📸 Đăng Story Cá Nhân Facebook (Nhiều Tài Khoản)</span>
+              <button class="help-btn" data-help="publish_story">?</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <div class="row-gap" style="justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin-bottom:0;">Chọn 1 hoặc nhiều nick Facebook (giữ Ctrl):</label>
+                    <span class="badge badge-cyan" id="pub-story-selected-count">Đã chọn: 0 nick</span>
+                  </div>
+                  <select id="pub-story-account" class="select" multiple size="5"></select>
+                  <div class="select-tools">
+                    <button type="button" class="btn btn-sm btn-emerald" data-sel-acc="pub-story-account" data-sel-plat="facebook" data-sel-mode="live">Chọn tất cả LIVE</button>
+                    <button type="button" class="btn btn-sm" data-sel-acc="pub-story-account" data-sel-plat="facebook" data-sel-mode="all">Chọn tất cả</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-sel-acc="pub-story-account" data-sel-plat="facebook" data-sel-mode="none">Bỏ chọn</button>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="field">
+                  <label>Chọn ảnh đăng Story (khuyên ảnh dọc 9:16):</label>
+                  <div class="row-gap" style="margin-bottom:6px;">
+                    <button type="button" class="btn btn-sm" id="btn-pick-story-imgs">📂 Chọn ảnh Story</button>
+                  </div>
+                  <input id="pub-story-imgs" type="text" class="input" placeholder="C:\path\story.jpg" />
+                </div>
+                <div class="field">
+                  <label>Hẹn giờ đăng Story trên app (tùy chọn):</label>
+                  <input id="pub-story-sched" type="datetime-local" class="input" />
+                </div>
+                <div class="row-gap">
+                  <button id="btn-pub-story-now" class="btn btn-cyan">📸 Đăng Story hàng loạt</button>
+                  <button id="btn-sched-story" class="btn btn-ghost">🗓 Hẹn giờ đăng Story</button>
                 </div>
               </div>
             </div>
@@ -888,6 +1071,10 @@
               </p>
               <div class="field" id="meta-saved-status">Chưa cấu hình Meta API.</div>
               <div class="field">
+                <label>Danh sách Fanpage đã lưu (có thể thêm nhiều Fanpage):</label>
+                <div id="meta-pages-list">Chưa có Fanpage nào.</div>
+              </div>
+              <div class="field">
                 <label>Fanpage ID:</label>
                 <input id="set-meta-pageid" type="text" class="input" placeholder="Dãy số Page ID..." />
               </div>
@@ -896,10 +1083,10 @@
                 <input id="set-meta-token" type="password" class="input" autocomplete="off" placeholder="Dán token EAA... vào đây" />
               </div>
               <div class="row-gap">
-                <button id="btn-save-meta" class="btn btn-primary btn-sm">💾 Lưu & Ẩn Token</button>
-                <button id="btn-test-meta" class="btn btn-sm btn-emerald">🔌 Test Fanpage</button>
+                <button id="btn-save-meta" class="btn btn-primary btn-sm">💾 Thêm / Cập nhật Page</button>
+                <button id="btn-test-meta" class="btn btn-sm btn-emerald">🔌 Test Page đầu</button>
                 <button id="btn-reveal-meta" class="btn btn-sm btn-ghost hidden" data-reveal-provider="meta">👁 Xem Token</button>
-                <button id="btn-clear-meta" class="btn btn-sm btn-danger">Xóa</button>
+                <button id="btn-clear-meta" class="btn btn-sm btn-danger">Xóa hết Page</button>
                 <button class="btn btn-sm btn-ghost" data-ext="https://developers.facebook.com/tools/explorer/">🌐 Graph Explorer</button>
               </div>
             </div>

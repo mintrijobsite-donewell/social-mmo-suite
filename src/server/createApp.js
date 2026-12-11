@@ -389,13 +389,22 @@ function createApp(options = {}) {
     }
   });
 
+  app.delete('/api/settings/meta/:pageId', (req, res) => {
+    try {
+      res.json({ success: true, secrets: secretsStore.removeMetaPage(req.params.pageId), message: 'Đã xóa Fanpage khỏi danh sách.' });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
+  });
+
   app.delete('/api/settings/meta', (req, res) => {
     res.json({ success: true, secrets: secretsStore.clearMetaConfig() });
   });
 
   app.post('/api/settings/meta/test', async (req, res) => {
     try {
-      const result = await secretsStore.testMetaConnection();
+      const pageId = req.body && req.body.pageId ? String(req.body.pageId) : '';
+      const result = await secretsStore.testMetaConnection(pageId);
       res.json({ success: result.ok, ...result, secrets: secretsStore.getPublicSummary() });
     } catch (err) {
       res.status(500).json({ success: false, ok: false, message: err.message });
@@ -638,6 +647,81 @@ function createApp(options = {}) {
     return undefined;
   });
 
+  app.post('/api/tiktok/seeding', (req, res) => {
+    const {
+      accountId,
+      accountIds,
+      targetChannel = '',
+      searchKeyword = '',
+      videoCount = 2,
+      doFollow = true,
+      doLike = true,
+      doComment = true,
+      comments = [],
+      accountDelaySec = 10
+    } = req.body || {};
+
+    const accounts = resolveSelectedAccounts(sessionVault, 'tiktok', { accountIds, accountId });
+    if (accounts.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 nick TikTok để chạy Seeding.' });
+    }
+    const parsedTarget = tiktokFarm.parseTikTokTarget(targetChannel);
+    if (!parsedTarget.username) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập @username hoặc link kênh TikTok mục tiêu.' });
+    }
+
+    const cleanComments = Array.isArray(comments)
+      ? comments.map((s) => String(s || '').trim()).filter(Boolean)
+      : String(comments || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const headless = secretsStore.getRawSecrets().settings.headless;
+
+    res.json({
+      success: true,
+      accountCount: accounts.length,
+      target: `@${parsedTarget.username}`,
+      message: `Đang chạy Seeding kênh @${parsedTarget.username} bằng ${accounts.length} nick TikTok (chạy ngầm)...`
+    });
+
+    taskRunner.runTask(
+      `seeding_tt_${Date.now()}`,
+      { label: `Seeding @${parsedTarget.username} (${accounts.length} nick)` },
+      async ({ log, isCancelled }) => {
+        let doneAccounts = 0;
+        for (let i = 0; i < accounts.length; i++) {
+          if (isCancelled()) break;
+          const acc = accounts[i];
+          log(`[Seeding TikTok] Nick ${i + 1}/${accounts.length}: @${acc.identifier} -> @${parsedTarget.username}...`);
+          try {
+            await tiktokFarm.seedingTargetChannel(
+              acc,
+              sessionVault,
+              {
+                targetChannel: parsedTarget.username,
+                searchKeyword,
+                videoCount,
+                doFollow,
+                doLike,
+                doComment,
+                comments: cleanComments,
+                headless
+              },
+              log,
+              isCancelled
+            );
+            doneAccounts++;
+          } catch (err) {
+            log(`[Seeding TikTok] Lỗi nick @${acc.identifier}: ${err.message}`);
+          }
+          if (i < accounts.length - 1 && !isCancelled()) {
+            await sleep(Math.max(3, Number(accountDelaySec) || 10) * 1000);
+          }
+        }
+        log(`[Seeding TikTok] Hoàn tất ${doneAccounts}/${accounts.length} nick cho kênh @${parsedTarget.username}.`);
+      }
+    ).catch((err) => taskRunner.log(`Lỗi Seeding TikTok: ${err.message}`));
+    return undefined;
+  });
+
   // --- PUBLISHING (API FIRST + TRADITIONAL HEADLESS FALLBACK) ---
   app.post('/api/publish/meta-post', async (req, res) => {
     try {
@@ -654,6 +738,100 @@ function createApp(options = {}) {
       res.json({ success: true, ...result });
     } catch (err) {
       res.status(400).json({ success: false, message: err.message });
+    }
+  });
+
+  app.post('/api/publish/meta-batch-schedule', async (req, res) => {
+    try {
+      const {
+        pageId = '',
+        type = 'post',
+        message = '',
+        imagePaths = [],
+        scheduleTimes = [],
+        deliveryMode = 'meta_api'
+      } = req.body || {};
+
+      const page = secretsStore.getMetaPage(pageId);
+      if (!page || !page.pageId || !page.accessToken) {
+        return res.status(400).json({ success: false, message: 'Vui lòng cấu hình và chọn Fanpage mục tiêu trước.' });
+      }
+      const cleanTimes = (Array.isArray(scheduleTimes) ? scheduleTimes : []).filter((t) => Number.isFinite(Date.parse(t)));
+      if (cleanTimes.length === 0) {
+        return res.status(400).json({ success: false, message: 'Chưa có mốc thời gian hợp lệ để rải lịch.' });
+      }
+      const imgs = (Array.isArray(imagePaths) ? imagePaths : []).map((s) => String(s || '').trim()).filter(Boolean);
+      if (type === 'story' && imgs.length === 0) {
+        return res.status(400).json({ success: false, message: 'Lên lịch Story Fanpage cần chọn ít nhất 1 ảnh.' });
+      }
+      if (type !== 'story' && !String(message || '').trim() && imgs.length === 0) {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập nội dung hoặc chọn ảnh cho bài Fanpage.' });
+      }
+
+      const pageLabel = page.pageName || page.pageId;
+      if (deliveryMode === 'meta_api' && type === 'post') {
+        const minMs = Date.now() + 10 * 60000;
+        const tooSoon = cleanTimes.filter((t) => Date.parse(t) < minMs);
+        if (tooSoon.length > 0) {
+          return res.status(400).json({
+            success: false,
+            message: `Meta API yêu cầu tất cả các khung giờ phải sau hiện tại ít nhất 10 phút (${tooSoon.length} mốc quá gần).`
+          });
+        }
+        const results = [];
+        let scheduledCount = 0;
+        let failedCount = 0;
+        for (const t of cleanTimes) {
+          try {
+            const out = await publisherApi.publishFanpagePost(
+              secretsStore,
+              { pageId: page.pageId, message, imagePaths: imgs, scheduledAt: t },
+              (m) => taskRunner.log(m)
+            );
+            scheduledCount++;
+            results.push({ scheduledAt: t, ok: true, postId: out.postId });
+          } catch (err) {
+            failedCount++;
+            results.push({ scheduledAt: t, ok: false, error: err.message });
+          }
+        }
+        return res.json({
+          success: scheduledCount > 0,
+          mode: 'meta_api',
+          scheduledCount,
+          failedCount,
+          results,
+          message: `Đã đẩy ${scheduledCount}/${cleanTimes.length} bài hẹn giờ lên Meta Fanpage "${pageLabel}".`
+        });
+      }
+
+      const created = [];
+      for (const t of cleanTimes) {
+        const item = scheduleStore.create({
+          channel: type === 'story' ? 'meta_story' : 'meta_post',
+          title: `${type === 'story' ? 'Story' : 'Fanpage'} (${pageLabel})`,
+          accountId: page.pageId,
+          scheduledAt: new Date(Date.parse(t)).toISOString(),
+          data: {
+            pageId: page.pageId,
+            message,
+            imagePaths: imgs,
+            mediaPath: imgs[0] || ''
+          }
+        });
+        created.push(item);
+      }
+      taskRunner.log(`[Lên lịch Fanpage] Đã lưu ${created.length} lịch (${type}) cho trang "${pageLabel}".`);
+      return res.json({
+        success: true,
+        mode: 'app_queue',
+        scheduledCount: created.length,
+        failedCount: 0,
+        schedules: scheduleStore.list(),
+        message: `Đã lưu ${created.length} khung giờ cho Fanpage "${pageLabel}" vào Lịch Đã Hẹn!`
+      });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message });
     }
   });
 
