@@ -2,6 +2,12 @@ name = "torisu-license-worker"
 main = "src/worker.js"
 compatibility_date = "2026-01-01"
 
+[[d1_databases]]
+binding = "TORISU_DB"
+database_name = "torisu-licenses-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# (Tùy chọn) Gắn thêm KV cũ nếu muốn kiểm tra chéo các HWID đã dùng thử trước khi chuyển sang D1
 [[kv_namespaces]]
 binding = "TORISU_LICENSES"
 id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

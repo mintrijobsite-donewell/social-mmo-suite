@@ -26,6 +26,40 @@ function makeMemoryKv() {
   };
 }
 
+function makeMemoryD1() {
+  const trials = new Map();
+  const requests = new Map();
+  return {
+    prepare(sql) {
+      let params = [];
+      return {
+        bind(...args) {
+          params = args;
+          return this;
+        },
+        async first() {
+          const hwid = params[0];
+          if (/FROM trials/i.test(sql)) {
+            return trials.has(hwid) ? { data: trials.get(hwid) } : null;
+          }
+          if (/FROM requests/i.test(sql)) {
+            return requests.has(hwid) ? { data: requests.get(hwid) } : null;
+          }
+          return null;
+        },
+        async run() {
+          if (/INSERT INTO trials/i.test(sql)) {
+            trials.set(params[0], params[5]);
+          } else if (/INSERT INTO requests/i.test(sql)) {
+            requests.set(params[0], params[8]);
+          }
+          return { success: true };
+        }
+      };
+    }
+  };
+}
+
 test('buildVietQrPayload and generateDonateQr produce valid Techcombank VietQR and offline SVG', async () => {
   const staticPayload = buildVietQrPayload({ amount: 0 });
   assert.ok(staticPayload.includes('A000000727'));
@@ -189,4 +223,86 @@ test('Express app integrates online Trial activation and Donate QR endpoint', as
     await instance.stopServer();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Cloudflare Worker uses strongly-consistent D1 storage when TORISU_DB is bound and respects legacy KV trials', async () => {
+  const { pubPem, privPem } = makeKeypair();
+  const kv = makeMemoryKv();
+  const db = makeMemoryD1();
+  const nowMs = 1_700_000_000_000;
+
+  // Legacy HWID already claimed trial previously in KV
+  await kv.put('trial:TRS-9999-8888-7777', JSON.stringify({ hwid: 'TRS-9999-8888-7777' }));
+
+  const handler = createWorkerHandler({
+    fetchFn: async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    nowFn: () => nowMs
+  });
+  const env = {
+    TORISU_DB: db,
+    TORISU_LICENSES: kv,
+    TORISU_PRIVATE_KEY_PEM: privPem,
+    TELEGRAM_BOT_TOKEN: 'fake-bot-token',
+    TELEGRAM_ADMIN_CHAT_ID: '999000111',
+    TELEGRAM_WEBHOOK_SECRET: 'hook-secret-d1'
+  };
+
+  const healthRes = await handler(new Request('https://worker.test/health'), env);
+  assert.equal(healthRes.status, 200);
+  const healthBody = await healthRes.json();
+  assert.equal(healthBody.storage, 'D1');
+
+  // Legacy KV trial is still rejected cleanly
+  const legacyTrialRes = await handler(
+    new Request('https://worker.test/api/trial', {
+      method: 'POST',
+      body: JSON.stringify({ hwid: 'TRS-9999-8888-7777', name: 'Old User' })
+    }),
+    env
+  );
+  assert.equal(legacyTrialRes.status, 409);
+
+  // Request -> poll pending -> webhook approve -> immediate poll approved with Cache-Control: no-store
+  const reqRes = await handler(
+    new Request('https://worker.test/api/request', {
+      method: 'POST',
+      body: JSON.stringify({ hwid: 'TRS-1111-2222-3333', name: 'D1 Client', contact: '0911222333' })
+    }),
+    env
+  );
+  assert.equal(reqRes.status, 200);
+
+  const pollPending = await handler(new Request('https://worker.test/api/poll?hwid=TRS-1111-2222-3333'), env);
+  assert.equal(pollPending.headers.get('cache-control'), 'no-store');
+  assert.equal((await pollPending.json()).status, 'pending');
+
+  const approveRes = await handler(
+    new Request('https://worker.test/telegram/webhook', {
+      method: 'POST',
+      headers: { 'X-Telegram-Bot-Api-Secret-Token': 'hook-secret-d1' },
+      body: JSON.stringify({
+        callback_query: {
+          id: 'cb_d1',
+          from: { id: 999000111 },
+          data: 'approve:30:TRS-1111-2222-3333',
+          message: { chat: { id: 999000111 }, message_id: 77 }
+        }
+      })
+    }),
+    env
+  );
+  assert.equal(approveRes.status, 200);
+
+  const pollApproved = await handler(new Request('https://worker.test/api/poll?hwid=TRS-1111-2222-3333'), env);
+  assert.equal(pollApproved.headers.get('cache-control'), 'no-store');
+  const approvedBody = await pollApproved.json();
+  assert.equal(approvedBody.status, 'approved');
+
+  const verified = verifyLicenseKey(approvedBody.key, {
+    hwid: 'TRS-1111-2222-3333',
+    publicKeyPem: pubPem,
+    now: nowMs
+  });
+  assert.equal(verified.valid, true);
+  assert.equal(verified.payload.plan, 'Pro 30 Ngày');
 });

@@ -1,6 +1,8 @@
 /**
  * Social MMO Suite — Cloudflare Worker License Server (Made by Torisu)
  * Supports:
+ * - Cloudflare D1 (TORISU_DB) for strongly-consistent 1-3s Telegram approval
+ * - Backward-compatible Cloudflare KV (TORISU_LICENSES) fallback & legacy trial check
  * - POST /api/trial       (Auto-issue 3-day trial once per HWID + notify Telegram)
  * - POST /api/request     (Send activation request to Torisu's Telegram with 1-tap buttons)
  * - GET  /api/poll?hwid=  (Client app polls for approval status and receives signed key)
@@ -14,6 +16,7 @@ function jsonResponse(data, status = 200) {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
@@ -84,6 +87,122 @@ function cleanEnv(val) {
   return String(val || '').trim();
 }
 
+function safeParseJson(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function createStorage(env = {}) {
+  const db = env.TORISU_DB || null;
+  const kv = env.TORISU_LICENSES || null;
+
+  if (db) {
+    return {
+      engine: 'D1',
+      async getTrial(hwid) {
+        const row = await db.prepare('SELECT data FROM trials WHERE hwid = ?').bind(hwid).first();
+        if (row && row.data) return safeParseJson(row.data);
+        if (kv) {
+          const legacy = await kv.get(`trial:${hwid}`);
+          return safeParseJson(legacy) || legacy;
+        }
+        return null;
+      },
+      async putTrial(hwid, obj) {
+        const json = JSON.stringify(obj);
+        await db
+          .prepare(
+            `INSERT INTO trials (hwid, issued_to, contact, issued_at, expires_at, data)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(hwid) DO UPDATE SET
+               issued_to = excluded.issued_to,
+               contact = excluded.contact,
+               issued_at = excluded.issued_at,
+               expires_at = excluded.expires_at,
+               data = excluded.data`
+          )
+          .bind(
+            hwid,
+            String(obj.issuedTo || ''),
+            String(obj.contact || ''),
+            String(obj.issuedAt || ''),
+            String(obj.expiresAt || ''),
+            json
+          )
+          .run();
+      },
+      async getRequest(hwid, { fallbackKv = false } = {}) {
+        const row = await db.prepare('SELECT data FROM requests WHERE hwid = ?').bind(hwid).first();
+        if (row && row.data) return safeParseJson(row.data);
+        if (fallbackKv && kv) {
+          const legacy = await kv.get(`req:${hwid}`);
+          return safeParseJson(legacy);
+        }
+        return null;
+      },
+      async putRequest(hwid, obj, nowMs = Date.now()) {
+        const json = JSON.stringify(obj);
+        const updatedAt = obj.approvedAt || obj.requestedAt || new Date(nowMs).toISOString();
+        await db
+          .prepare(
+            `INSERT INTO requests (hwid, status, name, contact, note, plan, key_value, expires_at, data, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(hwid) DO UPDATE SET
+               status = excluded.status,
+               name = excluded.name,
+               contact = excluded.contact,
+               note = excluded.note,
+               plan = excluded.plan,
+               key_value = excluded.key_value,
+               expires_at = excluded.expires_at,
+               data = excluded.data,
+               updated_at = excluded.updated_at`
+          )
+          .bind(
+            hwid,
+            String(obj.status || 'pending'),
+            String(obj.name || ''),
+            String(obj.contact || ''),
+            String(obj.note || ''),
+            String(obj.plan || ''),
+            String(obj.key || ''),
+            String(obj.expiresAt || ''),
+            json,
+            String(updatedAt)
+          )
+          .run();
+      }
+    };
+  }
+
+  if (kv) {
+    return {
+      engine: 'KV',
+      async getTrial(hwid) {
+        const raw = await kv.get(`trial:${hwid}`);
+        return safeParseJson(raw) || raw;
+      },
+      async putTrial(hwid, obj) {
+        await kv.put(`trial:${hwid}`, JSON.stringify(obj));
+      },
+      async getRequest(hwid) {
+        const raw = await kv.get(`req:${hwid}`);
+        return safeParseJson(raw);
+      },
+      async putRequest(hwid, obj) {
+        await kv.put(`req:${hwid}`, JSON.stringify(obj));
+      }
+    };
+  }
+
+  return null;
+}
+
 async function callTelegram(env, fetchFn, method, body) {
   const token = cleanEnv(env.TELEGRAM_BOT_TOKEN);
   if (!token) return { ok: false, description: 'Chưa cấu hình TELEGRAM_BOT_TOKEN.' };
@@ -122,14 +241,19 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
 
     const url = new URL(request.url);
     const path = url.pathname;
-    const kv = env.TORISU_LICENSES;
+    const storage = createStorage(env);
 
     if (path === '/health' && request.method === 'GET') {
-      return jsonResponse({ ok: true, service: 'torisu-license-worker', brand: 'Made by Torisu' });
+      return jsonResponse({
+        ok: true,
+        service: 'torisu-license-worker',
+        brand: 'Made by Torisu',
+        storage: storage ? storage.engine : 'NONE'
+      });
     }
 
-    if (!kv) {
-      return jsonResponse({ ok: false, message: 'Chưa gắn KV binding TORISU_LICENSES.' }, 500);
+    if (!storage) {
+      return jsonResponse({ ok: false, message: 'Chưa gắn D1 (TORISU_DB) hoặc KV (TORISU_LICENSES).' }, 500);
     }
 
     // 1. Auto-Trial 3 days (once per HWID)
@@ -140,7 +264,7 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
         return jsonResponse({ ok: false, message: 'Mã máy HWID không hợp lệ.' }, 400);
       }
 
-      const existingTrial = await kv.get(`trial:${hwid}`);
+      const existingTrial = await storage.getTrial(hwid);
       if (existingTrial) {
         return jsonResponse(
           {
@@ -154,13 +278,14 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
 
       const issuedTo = String(body.name || 'Trial User').trim() || 'Trial User';
       const contact = String(body.contact || '').trim();
+      const nowMs = nowFn();
       const signed = await signLicensePayload(cleanEnv(env.TORISU_PRIVATE_KEY_PEM), {
         issuedTo,
         plan: 'Trial 3 ngày',
         hwid,
         days: 3,
         lifetime: false,
-        nowMs: nowFn()
+        nowMs
       });
 
       const trialRecord = {
@@ -170,10 +295,10 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
         issuedAt: signed.payload.issuedAt,
         expiresAt: signed.payload.expiresAt
       };
-      await kv.put(`trial:${hwid}`, JSON.stringify(trialRecord));
-      await kv.put(
-        `req:${hwid}`,
-        JSON.stringify({
+      await storage.putTrial(hwid, trialRecord);
+      await storage.putRequest(
+        hwid,
+        {
           status: 'approved',
           key: signed.key,
           plan: signed.payload.plan,
@@ -181,7 +306,8 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
           name: issuedTo,
           contact,
           approvedAt: signed.payload.issuedAt
-        })
+        },
+        nowMs
       );
 
       const trialAdminChatId = cleanEnv(env.TELEGRAM_ADMIN_CHAT_ID);
@@ -221,18 +347,19 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
         return jsonResponse({ ok: false, message: 'Vui lòng nhập Tên và Zalo/SĐT để Torisu tiện xác nhận.' }, 400);
       }
 
+      const nowMs = nowFn();
       const record = {
         status: 'pending',
         hwid,
         name,
         contact,
         note,
-        requestedAt: new Date(nowFn()).toISOString(),
+        requestedAt: new Date(nowMs).toISOString(),
         key: '',
         plan: '',
         expiresAt: ''
       };
-      await kv.put(`req:${hwid}`, JSON.stringify(record));
+      await storage.putRequest(hwid, record, nowMs);
 
       const adminChatId = cleanEnv(env.TELEGRAM_ADMIN_CHAT_ID);
       let telegramOk = false;
@@ -272,11 +399,10 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
       if (!HWID_REGEX.test(hwid)) {
         return jsonResponse({ ok: false, message: 'Mã máy HWID không hợp lệ.' }, 400);
       }
-      const raw = await kv.get(`req:${hwid}`);
-      if (!raw) {
+      const record = await storage.getRequest(hwid, { fallbackKv: false });
+      if (!record) {
         return jsonResponse({ ok: true, status: 'none' });
       }
-      const record = JSON.parse(raw);
       return jsonResponse({
         ok: true,
         status: record.status || 'pending',
@@ -340,12 +466,12 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
       if (action === 'approve' && parts.length === 3) {
         const duration = parts[1];
         const hwid = parts[2].toUpperCase();
-        const prevRaw = await kv.get(`req:${hwid}`);
-        const prev = prevRaw ? JSON.parse(prevRaw) : { name: 'Khách hàng', contact: '' };
+        const prev = (await storage.getRequest(hwid, { fallbackKv: true })) || { name: 'Khách hàng', contact: '' };
 
         const isLifetime = duration === 'lifetime';
         const days = isLifetime ? 0 : Math.max(1, parseInt(duration, 10) || 30);
         const plan = isLifetime ? 'Lifetime' : days >= 365 ? 'Pro 1 Năm' : `Pro ${days} Ngày`;
+        const nowMs = nowFn();
 
         const signed = await signLicensePayload(cleanEnv(env.TORISU_PRIVATE_KEY_PEM), {
           issuedTo: prev.name || 'Khách hàng',
@@ -353,12 +479,12 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
           hwid,
           days,
           lifetime: isLifetime,
-          nowMs: nowFn()
+          nowMs
         });
 
-        await kv.put(
-          `req:${hwid}`,
-          JSON.stringify({
+        await storage.putRequest(
+          hwid,
+          {
             ...prev,
             status: 'approved',
             key: signed.key,
@@ -366,7 +492,8 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
             expiresAt: signed.payload.expiresAt,
             approvedAt: signed.payload.issuedAt,
             message: `Đã được duyệt gói ${plan}!`
-          })
+          },
+          nowMs
         );
 
         await callTelegram(env, fetchFn, 'answerCallbackQuery', {
@@ -390,16 +517,17 @@ function createWorkerHandler({ fetchFn = fetch, nowFn = () => Date.now() } = {})
 
       if (action === 'reject' && parts.length === 2) {
         const hwid = parts[1].toUpperCase();
-        const prevRaw = await kv.get(`req:${hwid}`);
-        const prev = prevRaw ? JSON.parse(prevRaw) : {};
-        await kv.put(
-          `req:${hwid}`,
-          JSON.stringify({
+        const prev = (await storage.getRequest(hwid, { fallbackKv: true })) || {};
+        const nowMs = nowFn();
+        await storage.putRequest(
+          hwid,
+          {
             ...prev,
             status: 'rejected',
             key: '',
             message: 'Yêu cầu chưa được duyệt. Vui lòng liên hệ trực tiếp Torisu.'
-          })
+          },
+          nowMs
         );
 
         await callTelegram(env, fetchFn, 'answerCallbackQuery', {

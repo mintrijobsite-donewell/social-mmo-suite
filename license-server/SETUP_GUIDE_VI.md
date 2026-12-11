@@ -11,15 +11,18 @@ Chỉ mất khoảng **5 phút cài đặt 1 lần**, hoàn toàn **miễn phí 
 
 ---
 
-## Bước 2: Tạo Cloudflare Worker & KV miễn phí
+## Bước 2: Tạo Cloudflare D1 (SQLite) & Worker miễn phí
 1. Đăng nhập [Cloudflare Dashboard](https://dash.cloudflare.com/) (tạo tài khoản miễn phí).
-2. Mở terminal trong thư mục `license-server/` và chạy:
+2. Mở terminal trong thư mục `license-server/`, copy `wrangler.example.toml` thành `wrangler.toml`, rồi chạy:
    ```powershell
    npm install
    npx wrangler login
-   npx wrangler kv namespace create TORISU_LICENSES
+   npx wrangler d1 create torisu-licenses-db --location apac
    ```
-3. Copy `id = "..."` vừa tạo dán vào dòng `id = "..."` trong file `license-server/wrangler.toml`.
+3. Copy `database_id = "..."` vừa tạo dán vào mục `[[d1_databases]]` trong `license-server/wrangler.toml`, sau đó chạy tạo bảng:
+   ```powershell
+   npx wrangler d1 execute torisu-licenses-db --remote --file=./schema.sql
+   ```
 
 ---
 

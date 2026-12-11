@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS trials (
+  hwid TEXT PRIMARY KEY,
+  issued_to TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '',
+  issued_at TEXT NOT NULL DEFAULT '',
+  expires_at TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS requests (
+  hwid TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'pending',
+  name TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  plan TEXT NOT NULL DEFAULT '',
+  key_value TEXT NOT NULL DEFAULT '',
+  expires_at TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT ''
+);
